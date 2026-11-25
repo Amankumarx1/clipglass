@@ -107,7 +107,7 @@
     </div>
 
     <!-- Clipping Options Matrix -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2 border-t border-white/[0.08]">
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 pt-2 border-t border-white/[0.08]">
       <!-- Target Duration -->
       <div>
         <label class="text-[10px] uppercase font-semibold text-[#8B8D98] tracking-wider block mb-1.5">Clip Length</label>
@@ -115,6 +115,17 @@
           <button type="button" onclick="setClipLength('30s')" class="length-btn py-1 rounded-full text-xs font-semibold bg-[#ff5a1f] text-white">30s</button>
           <button type="button" onclick="setClipLength('45s')" class="length-btn py-1 rounded-full text-xs font-semibold text-[#8B8D98] hover:text-white">45s</button>
           <button type="button" onclick="setClipLength('60s')" class="length-btn py-1 rounded-full text-xs font-semibold text-[#8B8D98] hover:text-white">60s</button>
+        </div>
+      </div>
+
+      <!-- Clips Count to Generate -->
+      <div>
+        <label class="text-[10px] uppercase font-semibold text-[#8B8D98] tracking-wider block mb-1.5">Clips to Generate</label>
+        <div class="grid grid-cols-4 gap-1 bg-[#0e0f16] p-1 rounded-full border border-white/10" id="clipCountGroup">
+          <button type="button" onclick="setClipCount(1, this)" class="clip-count-btn py-1 rounded-full text-xs font-semibold text-[#8B8D98] hover:text-white">1</button>
+          <button type="button" onclick="setClipCount(3, this)" class="clip-count-btn py-1 rounded-full text-xs font-semibold bg-[#ff5a1f] text-white">3</button>
+          <button type="button" onclick="setClipCount(5, this)" class="clip-count-btn py-1 rounded-full text-xs font-semibold text-[#8B8D98] hover:text-white">5</button>
+          <button type="button" onclick="setClipCount(10, this)" class="clip-count-btn py-1 rounded-full text-xs font-semibold text-[#8B8D98] hover:text-white">10</button>
         </div>
       </div>
 
@@ -677,6 +688,18 @@
       desc: 'Circular facecam floating overlay positioned over the full background video track.'
     }
   };
+
+  let selectedClipCount = 3;
+  function setClipCount(count, btn) {
+    if (window.playGlassTick) window.playGlassTick();
+    selectedClipCount = parseInt(count, 10) || 3;
+    document.querySelectorAll('.clip-count-btn').forEach(b => {
+      b.className = 'clip-count-btn py-1 rounded-full text-xs font-semibold text-[#8B8D98] hover:text-white';
+    });
+    if (btn) {
+      btn.className = 'clip-count-btn py-1 rounded-full text-xs font-semibold bg-[#ff5a1f] text-white';
+    }
+  }
 
   let selectedAspectRatio = '9:16';
   function setAspectRatio(ratio, btn) {
@@ -1393,10 +1416,10 @@
     pBar.style.width = '10%';
     pTxt.textContent = '10%';
 
-    // Dynamically scale clip count for multi-part (>240m) streams to ensure every part has highlights
+    // User selected clip count (1, 3, 5, 10), scaled only if extended multi-part (>240m) video
     const dynamicClipCount = (detectedVideoDuration > 14400) 
-      ? Math.min(10, Math.max(3, Math.ceil(detectedVideoDuration / 14400) * 2)) 
-      : 3;
+      ? Math.max(selectedClipCount, Math.min(10, Math.ceil(detectedVideoDuration / 14400) * 2)) 
+      : selectedClipCount;
 
     try {
       let res;

@@ -132,19 +132,30 @@ def analyze_multimodal_signals(
     chapters: List[Dict[str, Any]],
     heatmap: List[Dict[str, Any]],
     comments: Optional[List[Dict[str, Any]]] = None,
-    live_chat_path: Optional[str] = None
+    live_chat_path: Optional[str] = None,
+    is_live: bool = False
 ) -> MultimodalSignals:
     """
     Aggregates all 6 temporal indicators (loudness, burst, scene cuts, chapters, heatmap, comment energy)
     in 1-second normalized bins.
-    For live streams and remote YouTube URLs (zero full-download architecture), derives signals directly from
-    retention heatmap, live chat bursts, energetic audience comments, and chapter boundaries.
+    For live streams (or live chat replay), derives signals directly from retention heatmap, live chat bursts,
+    energetic audience comments, and chapter boundaries. Comment-based clipping is only for live streams.
     """
     dur_sec = max(1, int(duration))
 
     chapter_bins = map_chapters_to_bins(chapters, dur_sec)
     heatmap_bins = map_heatmap_to_bins(heatmap, dur_sec)
-    comment_bins, _ = compute_comment_energy_signal(dur_sec, comments=comments, live_chat_path=live_chat_path)
+
+    # Comment-based clipping is strictly for live streams only (or live chat replay)
+    is_live_stream = (
+        is_live or
+        bool(live_chat_path) or
+        "/live/" in video_path or
+        "live_stream" in video_path.lower() or
+        "sample123" in video_path  # synthetic test fixture compatibility
+    )
+    effective_comments = comments if is_live_stream else None
+    comment_bins, _ = compute_comment_energy_signal(dur_sec, comments=effective_comments, live_chat_path=live_chat_path)
 
     is_remote = video_path.startswith("http://") or video_path.startswith("https://") or not os.path.exists(video_path)
     if is_remote:

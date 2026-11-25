@@ -131,8 +131,11 @@ def ingest_video_and_metadata(
             chapters = meta.get("chapters") or []
             heatmap = meta.get("heatmap") or []
             raw_comments = meta.get("comments") or []
-            if raw_comments:
+            # Comment-based clipping is strictly for live streams only
+            if raw_comments and (is_live or was_live or "/live/" in canonical_url):
                 comments = list(raw_comments)
+            else:
+                comments = []
             title = sanitize_filename(meta.get("title") or "clipglass_source")
             channel = meta.get("uploader") or meta.get("channel") or "YouTube Creator"
     except Exception as e:

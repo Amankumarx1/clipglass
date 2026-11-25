@@ -209,7 +209,7 @@ def heuristic_score_clips(
     candidates_raw.sort(key=lambda x: x[2], reverse=True)
 
     initial_moments: List[ClipMoment] = []
-    top_n = min(len(candidates_raw), clip_count * 3)
+    top_n = min(len(candidates_raw), max(30, clip_count * 6))
 
     for idx, (raw_s, raw_e, raw_sc, raw_part) in enumerate(candidates_raw[:top_n]):
         snapped_s, snapped_e, transcript_txt, words = snap_boundaries_to_sentences(

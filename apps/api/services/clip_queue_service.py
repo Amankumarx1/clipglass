@@ -264,8 +264,18 @@ class ClipJobManager:
         # 3. Multimodal Signals Stage
         record.stage = "signals"
         record.percent = 60.0
-        if comments or live_chat_path:
-            record.active_step = "Analyzing audience comment energy & live chat bursts..."
+
+        # Comment-based clipping is strictly for live streams only (or live chat replay)
+        is_live_stream = (
+            getattr(record, 'is_live', False) or
+            (ingest_res and getattr(ingest_res, 'is_live', False)) or
+            "/live/" in (record.source_video or req.url) or
+            bool(live_chat_path)
+        )
+        live_comments = comments if is_live_stream else []
+
+        if live_comments or live_chat_path:
+            record.active_step = "Analyzing live stream audience comment energy & live chat bursts..."
         else:
             record.active_step = "Analyzing audio loudness, scene changes & retention heatmap..."
         record.emit_update()
@@ -275,8 +285,9 @@ class ClipJobManager:
             record.source_duration,
             chapters,
             heatmap,
-            comments=comments,
-            live_chat_path=live_chat_path
+            comments=live_comments,
+            live_chat_path=live_chat_path,
+            is_live=is_live_stream
         )
 
         # 4. LLM / Heuristic Scoring Stage
