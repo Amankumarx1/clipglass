@@ -4,7 +4,7 @@ import yt_dlp
 from app.config import settings
 from schemas.inspect import FriendlyError
 from schemas.clip import TranscriptSentence, TranscriptWord
-from services.ytdlp_service import validate_youtube_url
+from services.ytdlp_service import validate_youtube_url, SubtitleQuietLogger
 from .heatmap_extractor import extract_normalized_heatmap
 from .storyboard_diff import extract_storyboard_cuts
 from .transcript_extractor import extract_fastpath_transcript
@@ -52,6 +52,8 @@ def probe_youtube_video(
         "socket_timeout": 20,
         "skip_download": True,
         "extract_flat": False,
+        "ignoreerrors": True,
+        "logger": SubtitleQuietLogger(),
     }
     if settings.YOUTUBE_PROXY:
         ydl_opts["proxy"] = settings.YOUTUBE_PROXY

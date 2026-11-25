@@ -3,6 +3,7 @@ import json
 import uuid
 import httpx
 from typing import List, Dict, Any, Optional
+from app.config import settings
 from schemas.clip import TranscriptSentence, TranscriptWord
 from engine.signals.timeline_aligner import TimelineSignals
 from .schema import ScoredMoment
@@ -30,9 +31,9 @@ async def score_with_llm(
     Multimodal LLM scoring engine with automatic fallback to deterministic heuristic fusion.
     Supports Anthropic API, OpenRouter, or local Ollama.
     """
-    anthropic_key = os.getenv("ANTHROPIC_API_KEY")
-    openrouter_key = os.getenv("OPENROUTER_API_KEY")
-    ollama_host = os.getenv("OLLAMA_HOST")
+    anthropic_key = os.getenv("ANTHROPIC_API_KEY") or getattr(settings, "ANTHROPIC_API_KEY", "")
+    openrouter_key = os.getenv("OPENROUTER_API_KEY") or getattr(settings, "OPENROUTER_API_KEY", "")
+    ollama_host = os.getenv("OLLAMA_HOST") or getattr(settings, "OLLAMA_BASE_URL", "")
 
     # If no LLM key is configured, immediately run deterministic heuristic scorer
     if not anthropic_key and not openrouter_key and not ollama_host:

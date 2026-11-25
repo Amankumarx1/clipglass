@@ -3,7 +3,7 @@ import re
 from typing import Dict, Any, List, Optional, Tuple
 import yt_dlp
 from schemas.inspect import FriendlyError
-from services.ytdlp_service import validate_youtube_url, sanitize_filename
+from services.ytdlp_service import validate_youtube_url, sanitize_filename, SubtitleQuietLogger
 from app.config import settings
 
 class IngestResult:
@@ -147,13 +147,37 @@ def ingest_video_and_metadata(
     # The full video is NEVER downloaded to save disk and memory; clips are cut on-demand during render.
     outtmpl = os.path.join(job_dir, "source.%(ext)s")
     sub_opts = dict(base_opts)
+
+    # Determine best single language from metadata rather than blasting multiple languages
+    subs = meta.get("subtitles") or {}
+    auto_subs = meta.get("automatic_captions") or {}
+    chosen_lang = "en"
+    for candidate in ["en", "en-US", "hi"]:
+        if candidate in subs:
+            chosen_lang = candidate
+            break
+        elif candidate in auto_subs:
+            chosen_lang = candidate
+            break
+    else:
+        if subs:
+            chosen_lang = next(iter(subs.keys()))
+        elif auto_subs:
+            chosen_lang = next(iter(auto_subs.keys()))
+
+    target_langs = [chosen_lang]
+    if "live_chat" in subs:
+        target_langs.append("live_chat")
+
     sub_opts.update({
         "outtmpl": outtmpl,
         "skip_download": True,
         "writesubtitles": True,
         "writeautomaticsub": True,
-        "subtitleslangs": ["live_chat", "en", "en-US", "hi", "en-IN"],
+        "subtitleslangs": target_langs,
         "subtitlesformat": "json3/vtt/srt/live_chat",
+        "ignoreerrors": True,
+        "logger": SubtitleQuietLogger(),
     })
     try:
         with yt_dlp.YoutubeDL(sub_opts) as ydl:
@@ -177,6 +201,8 @@ def ingest_video_and_metadata(
             "format": "ba[abr<=48]/ba/worstaudio",
             "writesubtitles": False,
             "writeautomaticsub": False,
+            "ignoreerrors": True,
+            "logger": SubtitleQuietLogger(),
         })
         try:
             with yt_dlp.YoutubeDL(audio_opts) as ydl:

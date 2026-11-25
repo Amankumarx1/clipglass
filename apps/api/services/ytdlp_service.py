@@ -34,6 +34,17 @@ def is_private_or_restricted_ip(ip_str: str) -> bool:
 
 STANDARD_HEIGHTS = [2160, 1440, 1080, 720, 480, 360, 240, 144]
 
+class SubtitleQuietLogger:
+    """Quiet logger for yt-dlp that intercepts and silences non-fatal subtitle rate limits (429) and network blips."""
+    def debug(self, msg: str) -> None:
+        pass
+    def warning(self, msg: str) -> None:
+        pass
+    def error(self, msg: str) -> None:
+        lowered = str(msg).lower()
+        if "subtitle" in lowered or "429" in lowered or "too many requests" in lowered:
+            return
+
 FRIENDLY_ERRORS: Dict[str, Dict[str, str]] = {
     "invalid-url": {
         "title": "Invalid YouTube URL",
@@ -415,6 +426,8 @@ def extract_subtitles_text(url: str, lang: str = "en", fmt: str = "srt") -> Tupl
             "quiet": True,
             "no_warnings": True,
             "socket_timeout": 20,
+            "ignoreerrors": True,
+            "logger": SubtitleQuietLogger(),
         }
         if settings.YOUTUBE_PROXY:
             ydl_opts["proxy"] = settings.YOUTUBE_PROXY

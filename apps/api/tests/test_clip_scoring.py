@@ -176,3 +176,44 @@ def test_heuristic_score_clips_multipart_240m():
     assert 2 in parts
     assert any("Part 1 of 2" in " ".join(c.evidence) for c in clips)
     assert any("Part 2 of 2" in " ".join(c.evidence) for c in clips)
+
+@pytest.mark.asyncio
+async def test_score_clips_with_llm_quiet_fallback_on_connection_error(monkeypatch):
+    from services.clip_scoring_service import score_clips_with_llm
+    from services.ytdlp_service import SubtitleQuietLogger
+    from app.config import settings
+
+    # 1. Test SubtitleQuietLogger silences 429 errors
+    logger = SubtitleQuietLogger()
+    # Should not raise or crash
+    logger.error("ERROR: Unable to download video subtitles for 'hi': HTTP Error 429: Too Many Requests")
+    logger.error("WARNING: Subtitle stream timed out")
+    logger.warning("Subtitle rate-limit notice")
+    logger.debug("Debug subtitle info")
+
+    # 2. Test score_clips_with_llm graceful fallback on unreachable host
+    monkeypatch.setattr(settings, "OLLAMA_BASE_URL", "http://127.0.0.1:59999")
+    monkeypatch.setattr(settings, "ANTHROPIC_API_KEY", "")
+    monkeypatch.setattr(settings, "OPENROUTER_API_KEY", "")
+
+    dur = 60
+    signals = MultimodalSignals(
+        loudness=[0.5] * dur,
+        burst=[0.5] * dur,
+        scene_cuts=[0.0] * dur,
+        chapters=[0.0] * dur,
+        heatmap=[0.8] * dur,
+        duration_seconds=dur
+    )
+    sentences = [
+        TranscriptSentence(
+            text="High retention moment here with clear audio.",
+            start=5.0, end=35.0, words=[TranscriptWord(word="High", start=5.0, end=6.0)]
+        )
+    ]
+
+    # Calling score_clips_with_llm must not raise ConnectError, must fallback quietly
+    clips = await score_clips_with_llm(signals, sentences, clip_count=1, min_dur=15, max_dur=45)
+    assert len(clips) >= 1
+    assert clips[0].score > 0
+

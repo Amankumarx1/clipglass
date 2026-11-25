@@ -3,6 +3,7 @@ import json
 import re
 import uuid
 import math
+import logging
 import httpx
 from typing import List, Dict, Any, Optional, Tuple
 from schemas.clip import (
@@ -10,6 +11,8 @@ from schemas.clip import (
     CaptionPresetType, ReframeModeType
 )
 from app.config import settings
+
+logger = logging.getLogger(__name__)
 
 # Boundary snapping parameters (clean-room re-implementation)
 SENTENCE_REACH_SECONDS = 8.0
@@ -493,7 +496,9 @@ TRANSCRIPT TIMELINE:
             if candidates:
                 return rerank_finalists(candidates, clip_count)
 
+    except (httpx.ConnectError, httpx.TimeoutException, httpx.HTTPError) as e:
+        logger.debug("LLM endpoint connection unavailable (%s); falling back cleanly to heuristic scorer.", e)
     except Exception as e:
-        print(f"LLM scoring exception notice: {e}; falling back to heuristic scorer.")
+        logger.debug("LLM scoring fallback notice: %s; falling back to heuristic scorer.", e)
 
     return heuristic_score_clips(signals, sentences, clip_count, min_dur, max_dur, title_prefix)
