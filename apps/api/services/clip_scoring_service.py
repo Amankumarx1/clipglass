@@ -134,7 +134,7 @@ def rerank_finalists(candidates: List[ClipMoment], target_count: int) -> List[Cl
                     chosen.append(cand)
                     break
 
-    # Fill remaining slots up to target_count with best non-overlapping candidates
+    # Pass 1: Fill slots with best non-overlapping candidates (<= 30% overlap)
     for cand in sorted_candidates:
         if cand in chosen:
             continue
@@ -142,6 +142,47 @@ def rerank_finalists(candidates: List[ClipMoment], target_count: int) -> List[Cl
             chosen.append(cand)
             if len(chosen) >= target_count:
                 break
+
+    # Pass 2: If we still need more clips, relax overlap to <= 45%
+    if len(chosen) < target_count:
+        for cand in sorted_candidates:
+            if cand in chosen:
+                continue
+            cand_dur = max(1.0, cand.end - cand.start)
+            acceptable = True
+            for kept in chosen:
+                kept_dur = max(1.0, kept.end - kept.start)
+                inter_s = max(cand.start, kept.start)
+                inter_e = min(cand.end, kept.end)
+                if inter_e > inter_s:
+                    if ((inter_e - inter_s) / min(cand_dur, kept_dur)) > 0.45:
+                        acceptable = False
+                        break
+            if acceptable:
+                chosen.append(cand)
+                if len(chosen) >= target_count:
+                    break
+
+    # Pass 3: If still under target_count, pick remaining candidates that minimize maximum overlap against chosen
+    if len(chosen) < target_count:
+        remaining = [c for c in sorted_candidates if c not in chosen]
+        while remaining and len(chosen) < target_count:
+            def overlap_ratio_to_chosen(cand: ClipMoment) -> float:
+                c_dur = max(1.0, cand.end - cand.start)
+                max_ov = 0.0
+                for k in chosen:
+                    inter_s = max(cand.start, k.start)
+                    inter_e = min(cand.end, k.end)
+                    inter_dur = max(0.0, inter_e - inter_s)
+                    if inter_dur > 0:
+                        ov_r = inter_dur / c_dur
+                        if ov_r > max_ov:
+                            max_ov = ov_r
+                return max_ov
+
+            best_cand = min(remaining, key=lambda c: (overlap_ratio_to_chosen(c), -c.score))
+            chosen.append(best_cand)
+            remaining.remove(best_cand)
 
     chosen.sort(key=lambda x: x.score, reverse=True)
     return chosen[:target_count]

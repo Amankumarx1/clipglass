@@ -342,6 +342,7 @@ async def render_clip(job_id: str, cid: str):
 
     return {"message": "Clip rendered successfully", "clip": matched_clip}
 
+@router.get("/jobs/{job_id}/clips/{cid}/stream")
 @router.get("/jobs/{job_id}/clips/{cid}/download")
 async def download_clip(job_id: str, cid: str, range: str = Header(None)):
     valid_id = validate_job_id(job_id)

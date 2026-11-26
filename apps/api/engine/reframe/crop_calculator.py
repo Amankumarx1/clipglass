@@ -17,8 +17,9 @@ def build_reframe_filter(
     Constructs FFmpeg filtergraph to reframe 16:9 media into 9:16 vertical (1080x1920).
     Modes: 'center', 'follow-face', 'split', 'dual-speaker', 'blurred-fill', 'letterbox'.
     """
-    if mode in ["split", "dual-speaker"]:
-        return compute_split_screen_filter(width, height)
+    if mode == "split":
+        filter_str, _ = build_service_reframe_filter("split", width, height, video_path, start_time, duration)
+        return filter_str
     elif mode == "center" or not video_path:
         return compute_center_crop_filter(width, height)
     else:

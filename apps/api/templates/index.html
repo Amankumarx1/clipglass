@@ -232,162 +232,6 @@
       pointer-events: none !important;
     }
 
-    /* Left Vertical Navigation Dock */
-    .side-dock {
-      position: fixed;
-      left: 0;
-      top: 0;
-      bottom: 0;
-      width: 76px;
-      z-index: 60;
-      background: rgba(12, 13, 18, .82);
-      backdrop-filter: blur(24px);
-      -webkit-backdrop-filter: blur(24px);
-      border-right: 1px solid rgba(255, 255, 255, .06);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 18px 0 20px;
-      transition: opacity .8s var(--ease), visibility 0s, transform .4s var(--ease)
-    }
-
-    .dock-logo {
-      width: 38px;
-      height: 38px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-bottom: 12px;
-      transition: transform .3s var(--ease);
-      cursor: pointer
-    }
-
-    .dock-logo:hover {
-      transform: scale(1.08)
-    }
-
-    .dock-indicator {
-      position: absolute;
-      left: 0;
-      top: 82px;
-      width: 3px;
-      height: 34px;
-      background: #ff5a1f;
-      border-radius: 0 3px 3px 0;
-      box-shadow: 0 0 12px #ff5a1f;
-      transition: top .35s var(--ease)
-    }
-
-    .dock-nav {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 20px;
-      margin-top: 16px;
-      width: 100%
-    }
-
-    .dock-item {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 5px;
-      width: 100%;
-      color: #7e8191;
-      transition: all .3s ease;
-      position: relative;
-      padding: 8px 0
-    }
-
-    .dock-item:hover {
-      color: #fff;
-      transform: translateY(-1px)
-    }
-
-    .dock-item.active {
-      color: #ff5a1f
-    }
-
-    .dock-icon {
-      width: 20px;
-      height: 20px;
-      transition: stroke .3s
-    }
-
-    .dock-label {
-      font-size: 10px;
-      font-weight: 500;
-      letter-spacing: .02em
-    }
-
-    .dock-equalizer {
-      margin-top: auto;
-      width: 40px;
-      height: 30px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, .04);
-      border: 1px solid rgba(255, 255, 255, .08);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      transition: all .3s
-    }
-
-    .dock-equalizer:hover {
-      border-color: rgba(255, 90, 31, .5);
-      box-shadow: 0 0 14px rgba(255, 90, 31, .3)
-    }
-
-    .eq-bars {
-      display: flex;
-      align-items: center;
-      gap: 2px;
-      height: 14px
-    }
-
-    .eq-bars span {
-      display: inline-block;
-      width: 2.5px;
-      height: 14px;
-      background: #ff5a1f;
-      border-radius: 1px;
-      transform-origin: 50% 100%;
-      animation: eqPulse 1.2s ease-in-out infinite
-    }
-
-    .eq-bars .b1 {
-      animation-delay: 0s;
-      height: 8px
-    }
-
-    .eq-bars .b2 {
-      animation-delay: .25s;
-      height: 14px
-    }
-
-    .eq-bars .b3 {
-      animation-delay: .5s;
-      height: 10px
-    }
-
-    .eq-bars .b4 {
-      animation-delay: .15s;
-      height: 12px
-    }
-
-    @keyframes eqPulse {
-
-      0%,
-      100% {
-        transform: scaleY(.35)
-      }
-
-      50% {
-        transform: scaleY(1)
-      }
-    }
-
     /* Main Hero Stage - 3D Canvas in Front (z-index: 2), Background Plates Behind (z-index: 0) */
     #gl {
       position: fixed;
@@ -1435,18 +1279,18 @@
 
       <!-- 6. Recent Sessions -->
       <a href="/recent" onclick="playGlassTick()" class="dock-item" data-nav="recent" title="Recent Downloads">
-        <div class="relative flex items-center justify-center">
+        <div class="dock-icon-wrap">
           <svg viewBox="0 0 24 24" class="dock-icon" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-          <span data-history-count class="hidden absolute -top-1.5 -right-2 w-3.5 h-3.5 rounded-full bg-[#ff5a1f] text-white text-[8px] font-bold items-center justify-center">0</span>
+          <span data-history-count class="dock-badge">0</span>
         </div>
         <span class="dock-label">Recent</span>
       </a>
 
       <!-- 7. Jobs Queue Manager -->
       <a href="/jobs" onclick="playGlassTick()" class="dock-item" data-nav="jobs" title="Job Queue Manager">
-        <div class="relative flex items-center justify-center">
+        <div class="dock-icon-wrap">
           <svg viewBox="0 0 24 24" class="dock-icon" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
-          <span id="activeJobsBadge" class="hidden absolute -top-1.5 -right-2 min-w-3.5 h-3.5 px-0.5 rounded-full bg-[#ff5a1f] text-white text-[8px] font-bold flex items-center justify-center">1</span>
+          <span id="activeJobsBadge" class="dock-badge">0</span>
         </div>
         <span class="dock-label">Jobs</span>
       </a>
@@ -1825,19 +1669,6 @@
       dot.addEventListener('click', () => {
         const idx = +dot.dataset.i;
         if (!isNaN(idx)) go(idx);
-      });
-    });
-
-    // Sidebar dock active state tracking
-    $$('.dock-item').forEach(item => {
-      item.addEventListener('click', () => {
-        $$('.dock-item').forEach(x => x.classList.remove('active'));
-        item.classList.add('active');
-        const indicator = $('#dockIndicator');
-        if (indicator) {
-          const top = item.offsetTop;
-          indicator.style.top = top + 8 + 'px';
-        }
       });
     });
 

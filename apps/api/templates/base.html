@@ -99,18 +99,18 @@
 
       <!-- 6. Recent Sessions -->
       <a href="/recent" onclick="playGlassTick()" class="dock-item {% if active_page == 'recent' %}active{% endif %}" data-nav="recent" title="Recent Downloads">
-        <div class="relative flex items-center justify-center">
+        <div class="dock-icon-wrap">
           <svg viewBox="0 0 24 24" class="dock-icon" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-          <span data-history-count class="hidden absolute -top-1.5 -right-2 w-3.5 h-3.5 rounded-full bg-[#ff5a1f] text-white text-[8px] font-bold items-center justify-center">0</span>
+          <span data-history-count class="dock-badge">0</span>
         </div>
         <span class="dock-label">Recent</span>
       </a>
 
       <!-- 7. Jobs Queue Manager -->
       <a href="/jobs" onclick="playGlassTick()" class="dock-item {% if active_page in ['jobs', 'job_details'] %}active{% endif %}" data-nav="jobs" title="Job Queue Manager">
-        <div class="relative flex items-center justify-center">
+        <div class="dock-icon-wrap">
           <svg viewBox="0 0 24 24" class="dock-icon" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
-          <span id="activeJobsBadge" class="hidden absolute -top-1.5 -right-2 min-w-3.5 h-3.5 px-0.5 rounded-full bg-[#ff5a1f] text-white text-[8px] font-bold flex items-center justify-center">1</span>
+          <span id="activeJobsBadge" class="dock-badge">0</span>
         </div>
         <span class="dock-label">Jobs</span>
       </a>

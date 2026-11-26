@@ -1741,12 +1741,31 @@
     if (event) event.stopPropagation();
     const vid = document.getElementById(`clipVideo-${idx}`);
     const poster = document.getElementById(`posterOverlay-${idx}`);
+    const c = activeClips[idx];
     if (!vid) return;
     if (vid.paused) {
       document.querySelectorAll('video').forEach(v => { if (v !== vid) { v.pause(); v.style.opacity = '0'; } });
       vid.play();
       vid.style.opacity = '1';
       if (poster) poster.style.opacity = '0';
+
+      const cardCap = document.getElementById(`clipCaptionOverlay-${idx}`)?.querySelector('p');
+      if (cardCap && c) {
+        vid.ontimeupdate = () => {
+          const t = vid.currentTime;
+          const rawWords = c.words || (c.captions ? c.captions.map((w, i) => ({ word: w, start: i * 0.6, end: (i + 1) * 0.6 })) : []);
+          if (rawWords && rawWords.length > 0) {
+            const isAbsolute = rawWords[0].start > 10 && (c.start || 0) > 5;
+            const targetTime = isAbsolute ? ((c.start || 0) + t) : t;
+            let wordIdx = rawWords.findIndex(w => targetTime >= (w.start - 0.1) && targetTime <= (w.end + 0.15));
+            if (wordIdx !== -1) {
+              const startW = Math.max(0, wordIdx - 1);
+              const endW = Math.min(rawWords.length, startW + 4);
+              cardCap.innerHTML = rawWords.slice(startW, endW).map((w, cIdx) => (startW + cIdx) === wordIdx ? `<span class="highlight font-black underline">${w.word}</span>` : w.word).join(' ');
+            }
+          }
+        };
+      }
     } else {
       vid.pause();
       vid.style.opacity = '0';
@@ -1800,6 +1819,55 @@
         if (cur) cur.textContent = formatModalTime(vid.currentTime);
         if (dur && vid.duration) dur.textContent = formatModalTime(vid.duration);
         if (bar && vid.duration) bar.style.width = `${(vid.currentTime / vid.duration) * 100}%`;
+
+        // 1. Hook title banner: visible in opening 3.5s, then smooth fade out
+        const hookBanner = document.getElementById('modalHookBanner');
+        if (hookBanner) {
+          hookBanner.style.opacity = (vid.currentTime <= 3.5) ? '1' : '0';
+          hookBanner.style.transition = 'opacity 0.4s ease';
+        }
+
+        // 2. Real-time dynamic word/sentence subtitle tracking in modal
+        const capBox = document.getElementById('modalCaptionText');
+        if (capBox) {
+          const t = vid.currentTime;
+          let activeSubtitle = '';
+          const rawWords = c.words || (c.captions ? c.captions.map((w, i) => ({ word: w, start: i * 0.6, end: (i + 1) * 0.6 })) : []);
+
+          if (rawWords && rawWords.length > 0) {
+            const isAbsolute = rawWords[0].start > 10 && (c.start || 0) > 5;
+            const targetTime = isAbsolute ? ((c.start || 0) + t) : t;
+
+            let wordIdx = rawWords.findIndex(w => targetTime >= (w.start - 0.1) && targetTime <= (w.end + 0.15));
+            if (wordIdx === -1) {
+              for (let wI = rawWords.length - 1; wI >= 0; wI--) {
+                if (rawWords[wI].start <= targetTime) { wordIdx = wI; break; }
+              }
+            }
+            if (wordIdx !== -1) {
+              const startW = Math.max(0, wordIdx - 1);
+              const endW = Math.min(rawWords.length, startW + 4);
+              const cluster = rawWords.slice(startW, endW);
+              activeSubtitle = cluster.map((w, cIdx) => {
+                const isHighlight = (startW + cIdx) === wordIdx;
+                return isHighlight ? `<span class="highlight underline decoration-2 font-black">${w.word}</span>` : w.word;
+              }).join(' ');
+            }
+          }
+
+          if (!activeSubtitle) {
+            if (t <= 3.5) {
+              activeSubtitle = c.hook || 'WATCH THIS MOMENT';
+            } else if (c.transcriptText) {
+              const sentences = c.transcriptText.split(/[.?!]+/).filter(Boolean);
+              const blockIdx = Math.floor(t / 4) % Math.max(1, sentences.length);
+              activeSubtitle = sentences[blockIdx]?.trim() || c.title || 'KEY MOMENT';
+            } else {
+              activeSubtitle = c.hook || 'VIRAL MOMENT';
+            }
+          }
+          capBox.innerHTML = activeSubtitle;
+        }
       };
 
       vid.onplay = () => {

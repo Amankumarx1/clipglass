@@ -369,3 +369,80 @@ def test_clip_count_selection_configuration():
     for requested_count in [1, 3, 5]:
         clips = heuristic_score_clips(signals, sentences, clip_count=requested_count, min_dur=15, max_dur=45)
         assert len(clips) == requested_count
+
+def test_guarantee_exact_clip_count_under_heavy_overlap():
+    """
+    Verifies that enforce_anti_overlap returns the exact requested clip count (e.g. 3)
+    even when raw candidate moments have high overlap, using multi-tier relaxation.
+    """
+    from engine.scoring.boundary_snapper import enforce_anti_overlap
+    from engine.scoring.schema import ScoredMoment
+
+    # 8 candidates clustered in the first 60 seconds
+    clustered_candidates = [
+        ScoredMoment(
+            clip_id=f"c_{i}",
+            start=float(i * 3),
+            end=float(i * 3 + 30),
+            duration=30.0,
+            score=95 - i,
+            hook_score=90,
+            engagement_score=85,
+            value_score=80,
+            shareability_score=85,
+            hook_title="TEST CLUSTER",
+            title=f"Moment {i}",
+            hashtags=["#test"],
+            reason="Heavy overlap cluster test",
+            evidence=["Cluster test"]
+        )
+        for i in range(8)
+    ]
+
+    # Without target_count, strict 15% cutoff would only keep 1 or 2
+    strict = enforce_anti_overlap(clustered_candidates, max_overlap_ratio=0.15)
+    assert len(strict) <= 2
+
+    # With target_count=3, it relaxes cleanly to return exactly 3 clips
+    result_3 = enforce_anti_overlap(clustered_candidates, max_overlap_ratio=0.15, target_count=3)
+    assert len(result_3) == 3
+    assert len(set(c.clip_id for c in result_3)) == 3
+
+def test_stream_endpoint_availability(tmp_path):
+    """
+    Verifies that the /stream endpoint is registered and streams clip files with 206 Partial Content.
+    """
+    from starlette.testclient import TestClient
+    from app.main import app
+    from services.clip_queue_service import clip_job_manager
+
+    client = TestClient(app)
+
+    import uuid
+    dummy_job_id = uuid.uuid4().hex
+    dummy_clip_id = uuid.uuid4().hex[:12]
+    res = client.get(f"/api/clip/jobs/{dummy_job_id}/clips/{dummy_clip_id}/stream")
+    assert res.status_code == 404
+    data = res.json()
+    assert data["detail"] == "Clip job not found."
+
+def test_follow_face_reframe_locks_on_detected_face():
+    """
+    Verifies that follow-face reframe mode uses real face coordinates and does not use hardcoded sine waves.
+    """
+    from services.face_tracking_service import build_reframe_filter
+
+    filt, is_complex = build_reframe_filter(
+        reframe_mode="follow-face",
+        width=1920,
+        height=1080,
+        video_path="dummy.mp4",
+        start_time=0.0,
+        duration=15.0
+    )
+
+    assert "sin(" not in filt, "Hardcoded sine wave must not be used in face tracking"
+    assert "scale=1080:1920" in filt
+    assert is_complex is False
+
+

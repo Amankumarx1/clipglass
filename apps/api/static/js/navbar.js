@@ -85,19 +85,47 @@
     // Global Geometric Intro Shutter (Removed)
     window.dismissGlobalIntro = function() {};
 
-    // Session History Count Badge
+    // Session History Count & Active Jobs Badges
     function updateRecentBadge() {
       try {
-        const history = window.getRecentHistory ? window.getRecentHistory() : JSON.parse(localStorage.getItem('clipglass-history') || sessionStorage.getItem('clipglass-history') || '[]');
+        const history = window.getRecentHistory ? window.getRecentHistory() : JSON.parse(localStorage.getItem('clipglass-history') || sessionStorage.getItem('clipglass-history') || localStorage.getItem('clipglass-session-history') || '[]');
         const badges = document.querySelectorAll('[data-history-count]');
         badges.forEach(b => {
-          b.textContent = history.length;
-          b.style.display = history.length > 0 ? 'flex' : 'none';
+          if (history && history.length > 0) {
+            b.textContent = history.length;
+            b.classList.add('has-count');
+            b.style.display = 'flex';
+          } else {
+            b.textContent = '0';
+            b.classList.remove('has-count');
+            b.style.display = 'none';
+          }
         });
       } catch {}
     }
+
+    function updateJobsBadge() {
+      try {
+        const activeJobs = JSON.parse(localStorage.getItem('clipglass-active-jobs') || '[]');
+        const badges = document.querySelectorAll('#activeJobsBadge');
+        badges.forEach(b => {
+          if (activeJobs && activeJobs.length > 0) {
+            b.textContent = activeJobs.length;
+            b.classList.add('has-count');
+            b.style.display = 'flex';
+          } else {
+            b.textContent = '0';
+            b.classList.remove('has-count');
+            b.style.display = 'none';
+          }
+        });
+      } catch {}
+    }
+
     window.updateRecentBadge = updateRecentBadge;
+    window.updateJobsBadge = updateJobsBadge;
     updateRecentBadge();
+    updateJobsBadge();
 
     // Dropdown Logic
     const dropdownWrappers = document.querySelectorAll('.nav-dropdown');
@@ -162,6 +190,15 @@
     updateDockIndicator();
     setTimeout(updateDockIndicator, 150);
     window.addEventListener('resize', updateDockIndicator);
+
+    // Dock active item glide on click
+    document.querySelectorAll('.dock-item').forEach(item => {
+      item.addEventListener('click', () => {
+        document.querySelectorAll('.dock-item').forEach(x => x.classList.remove('active'));
+        item.classList.add('active');
+        updateDockIndicator();
+      });
+    });
 
     // Mobile Hamburger Menu
     const mobileBtn = document.getElementById('mobileMenuBtn');

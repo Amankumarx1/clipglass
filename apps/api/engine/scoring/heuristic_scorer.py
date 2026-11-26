@@ -120,6 +120,6 @@ def score_heuristic_moments(
             transcript_text=moment_text
         ))
 
-    # Anti-overlap enforcement
-    deduped = enforce_anti_overlap(raw_candidates, max_overlap_ratio=0.15)
+    # Anti-overlap enforcement with target clip_count guarantee
+    deduped = enforce_anti_overlap(raw_candidates, max_overlap_ratio=0.15, target_count=clip_count)
     return deduped[:clip_count]

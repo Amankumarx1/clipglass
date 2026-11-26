@@ -3,18 +3,26 @@ import subprocess
 import math
 from typing import List, Tuple, Optional
 
+import os
+import subprocess
+import math
+from typing import List, Tuple, Optional
+
+_YUNET_MODEL_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "models", "face_detection_yunet.onnx"))
+
 def compute_center_crop_filter(width: int, height: int) -> str:
     """Standard center 9:16 vertical crop with 1080x1920 scaling, adaptive to any source resolution."""
     return "crop='min(iw,ih*9/16)':ih:(iw-ow)/2:0,scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:black"
 
-def compute_split_screen_filter(width: int, height: int) -> str:
+def compute_split_screen_filter(width: int, height: int, face_x: Optional[int] = None) -> str:
     """
-    Split screen layout: Top 50% face/primary focus, Bottom 50% context.
+    Split screen layout: Top 50% face/speaker close-up, Bottom 50% context.
     Total output: 1080x1920 (9:16 vertical).
     """
+    target_crop_x = face_x if face_x is not None else "(iw-ow)/2"
     return (
         "[0:v]split=2[in_top][in_bot];"
-        "[in_top]crop=ih*9/16:ih:(iw-ow)/2:0,scale=1080:960[top];"
+        f"[in_top]crop=ih*9/16:ih:{target_crop_x}:0,scale=1080:960[top];"
         "[in_bot]scale=1080:960:force_original_aspect_ratio=decrease,pad=1080:960:(ow-iw)/2:(oh-ih)/2:black[bot];"
         "[top][bot]vstack=inputs=2[v]"
     )
@@ -29,7 +37,8 @@ def track_faces_opencv_or_mediapipe(
 ) -> List[Tuple[float, int, int]]:
     """
     Tracks face/speaker center X coordinates across sampled video frames using
-    smoothed exponential moving average (EMA) and the Cut-vs-Pan Rule.
+    real OpenCV YuNet neural face detection, smoothed exponential moving average (EMA),
+    and the Cut-vs-Pan Rule.
     If speaker shift > 25% of frame width, snaps immediately (speaker cut) to avoid disorienting panning.
     Returns list of (time_offset, crop_x, crop_w).
     """
@@ -46,13 +55,34 @@ def track_faces_opencv_or_mediapipe(
     alpha = 0.25  # Smoothing factor
     cut_threshold = width * 0.25
 
-    # Check if OpenCV YuNet or Haar cascade is available on actual media
-    has_cv2 = False
-    try:
-        import cv2
-        has_cv2 = True
-    except ImportError:
-        has_cv2 = False
+    # Check if OpenCV YuNet model exists and video is accessible
+    has_real_video = bool(video_path and os.path.exists(video_path) and os.path.getsize(video_path) > 1000)
+    has_detector = bool(os.path.exists(_YUNET_MODEL_PATH))
+
+    cap = None
+    detector = None
+    fps = 25.0
+
+    if has_real_video and has_detector and not simulated_shifts:
+        try:
+            import cv2
+            cap = cv2.VideoCapture(video_path)
+            if cap.isOpened():
+                fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
+                detector = cv2.FaceDetectorYN.create(
+                    model=_YUNET_MODEL_PATH,
+                    config='',
+                    input_size=(width, height),
+                    score_threshold=0.55,
+                    nms_threshold=0.3
+                )
+            else:
+                cap = None
+        except Exception:
+            cap = None
+            detector = None
+
+    last_detected_center = float(width / 2)
 
     for i in range(total_samples):
         t_sec = start_time + (i * dt)
@@ -62,8 +92,22 @@ def track_faces_opencv_or_mediapipe(
             # Used for deterministic unit test verification
             closest_shift = min(simulated_shifts, key=lambda s: abs(s[0] - (i * dt)))
             detected_center = closest_shift[1]
+        elif cap is not None and detector is not None:
+            # Real OpenCV YuNet detection on actual video frames
+            frame_idx = int(t_sec * fps)
+            cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx)
+            ret, frame = cap.read()
+            detected_center = last_detected_center
+            if ret and frame is not None:
+                detector.setInputSize((frame.shape[1], frame.shape[0]))
+                _, faces = detector.detect(frame)
+                if faces is not None and len(faces) > 0:
+                    # Pick largest face (primary active speaker in focus)
+                    best_face = max(faces, key=lambda f: f[2] * f[3])
+                    detected_center = best_face[0] + best_face[2] / 2.0
+                    last_detected_center = detected_center
         else:
-            # Deterministic speaker heuristic: alternates every 12 seconds with gentle drift
+            # Deterministic speaker heuristic when video file is not on disk
             speaker_idx = int(t_sec / 12) % 2
             drift = math.sin(t_sec * 0.2) * (width * 0.05)
             detected_center = ((width * 0.35) if speaker_idx == 0 else (width * 0.65)) + drift
@@ -83,6 +127,12 @@ def track_faces_opencv_or_mediapipe(
 
         tracking_points.append((round(i * dt, 2), final_x, target_w))
 
+    if cap is not None:
+        try:
+            cap.release()
+        except Exception:
+            pass
+
     return tracking_points
 
 def build_reframe_filter(
@@ -98,7 +148,14 @@ def build_reframe_filter(
     Returns (filter_str, is_complex).
     """
     if reframe_mode == 'split':
-        return compute_split_screen_filter(width, height), True
+        # Split screen: top half close-up, bottom half context
+        target_w = int(height * 9 / 16)
+        target_w = min(width, target_w - (target_w % 2))
+        points = track_faces_opencv_or_mediapipe(video_path, start_time, duration, width, height)
+        xs = [p[1] for p in points] if points else [max(0, (width - target_w) // 2)]
+        med_x = int(sorted(xs)[len(xs) // 2]) if xs else max(0, (width - target_w) // 2)
+        med_x = med_x - (med_x % 2)
+        return compute_split_screen_filter(width, height, face_x=med_x), True
 
     elif reframe_mode == 'blurred-fill':
         filter_str = (
@@ -126,18 +183,50 @@ def build_reframe_filter(
         target_w = int(height * 9 / 16)
         target_w = min(width, target_w - (target_w % 2))
 
+        points = track_faces_opencv_or_mediapipe(video_path, start_time, duration, width, height)
+        xs = [p[1] for p in points] if points else [max(0, (width - target_w) // 2)]
+
         if reframe_mode == 'dual-speaker':
-            # Dynamic conversational cuts alternating between left speaker (0.22) and right speaker (0.78)
+            # Conversational cuts alternating between left speaker position and right speaker position
+            min_x = min(xs)
+            max_x = max(xs)
+            left_pos = min_x if (max_x - min_x > width * 0.15) else int((width - target_w) * 0.22)
+            right_pos = max_x if (max_x - min_x > width * 0.15) else int((width - target_w) * 0.78)
+            left_pos = left_pos - (left_pos % 2)
+            right_pos = right_pos - (right_pos % 2)
             return (
-                f"crop=w={target_w}:h={height}:x='if(lt(mod(t,8),4),(iw-ow)*0.22,(iw-ow)*0.78)':y=0,"
+                f"crop=w={target_w}:h={height}:x='if(lt(mod(t,8),4),{left_pos},{right_pos})':y=0,"
                 f"scale=1080:1920"
             ), False
-        else:
-            # Smooth cinematic camera tracking with dynamic pan across speaker zones
-            return (
-                f"crop=w={target_w}:h={height}:x='(iw-ow)/2 + ((iw-ow)*0.26)*sin(2*PI*t/14)':y=0,"
-                f"scale=1080:1920"
-            ), False
+
+        # Mode: 'follow-face'
+        cut_threshold = width * 0.25
+        # Check if there is an abrupt speaker switch (hard cut)
+        cuts = []
+        for j in range(1, len(points)):
+            if abs(points[j][1] - points[j-1][1]) >= cut_threshold:
+                cuts.append((points[j][0], points[j-1][1], points[j][1]))
+
+        if cuts:
+            # Build piecewise hard-cut expression across speaker switches
+            expr = str(cuts[-1][2])
+            for cut_t, x_before, _ in reversed(cuts):
+                expr = f"if(lt(t,{cut_t:.2f}),{x_before},{expr})"
+            return f"crop=w={target_w}:h={height}:x='{expr}':y=0,scale=1080:1920", False
+
+        # Single active speaker position (stable, zero micro-shaking)
+        if max(xs) - min(xs) <= 40:
+            median_x = int(sorted(xs)[len(xs) // 2])
+            median_x = max(0, min(width - target_w, median_x))
+            median_x = median_x - (median_x % 2)
+            return f"crop=w={target_w}:h={height}:x={median_x}:y=0,scale=1080:1920", False
+
+        # Gentle smooth camera glide across speaker movement
+        x_start = xs[0]
+        x_end = xs[-1]
+        max_bound = width - target_w
+        glide_expr = f"clip({x_start}+({x_end}-{x_start})*t/{max(1.0, duration):.2f},0,{max_bound})"
+        return f"crop=w={target_w}:h={height}:x='{glide_expr}':y=0,scale=1080:1920", False
 
     else:
         # Default 'center' mode

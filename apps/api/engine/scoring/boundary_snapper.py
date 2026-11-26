@@ -52,35 +52,71 @@ def snap_to_sentence_boundaries(
 
 def enforce_anti_overlap(
     candidates: List[ScoredMoment],
-    max_overlap_ratio: float = 0.15
+    max_overlap_ratio: float = 0.15,
+    target_count: int = 0
 ) -> List[ScoredMoment]:
     """
-    Eliminates overlapping finalists: no two returned clips share more than
-    15% of their duration or 5 seconds.
+    Eliminates overlapping finalists with multi-tier relaxation so that if a target_count
+    is requested (e.g. 3, 5, 10 clips), the engine fulfills the user's requested count
+    without returning near-duplicate segments.
     """
+    if not candidates:
+        return []
+
     # Sort candidates by overall composite score descending
     sorted_candidates = sorted(candidates, key=lambda c: c.score, reverse=True)
     accepted: List[ScoredMoment] = []
 
-    for cand in sorted_candidates:
-        overlap_found = False
+    def can_accept(cand: ScoredMoment, current_accepted: List[ScoredMoment], max_ratio: float, max_secs: float) -> bool:
         c_dur = max(1.0, cand.end - cand.start)
-
-        for acc in accepted:
-            # Overlap interval [max(c.start, acc.start), min(c.end, acc.end)]
+        for acc in current_accepted:
             overlap_start = max(cand.start, acc.start)
             overlap_end = min(cand.end, acc.end)
             overlap_len = max(0.0, overlap_end - overlap_start)
-
             if overlap_len > 0:
                 acc_dur = max(1.0, acc.end - acc.start)
                 ratio_c = overlap_len / c_dur
                 ratio_acc = overlap_len / acc_dur
-                if ratio_c > max_overlap_ratio or ratio_acc > max_overlap_ratio or overlap_len >= 6.0:
-                    overlap_found = True
-                    break
+                if ratio_c > max_ratio or ratio_acc > max_ratio or overlap_len >= max_secs:
+                    return False
+        return True
 
-        if not overlap_found:
+    # Pass 1: Strict overlap (<= 15% overlap and < 6s)
+    for cand in sorted_candidates:
+        if can_accept(cand, accepted, max_overlap_ratio, 6.0):
             accepted.append(cand)
+            if target_count > 0 and len(accepted) >= target_count:
+                return accepted
+
+    # Pass 2: If we still need more clips to reach target_count, relax to <= 35% overlap and < 12s
+    if target_count > 0 and len(accepted) < target_count:
+        for cand in sorted_candidates:
+            if cand in accepted:
+                continue
+            if can_accept(cand, accepted, 0.35, 12.0):
+                accepted.append(cand)
+                if len(accepted) >= target_count:
+                    return accepted
+
+    # Pass 3: If still under target_count, pick remaining candidates that minimize maximum overlap
+    if target_count > 0 and len(accepted) < target_count:
+        remaining = [c for c in sorted_candidates if c not in accepted]
+        while remaining and len(accepted) < target_count:
+            def overlap_ratio_to_accepted(cand: ScoredMoment) -> float:
+                c_dur = max(1.0, cand.end - cand.start)
+                max_ov = 0.0
+                for acc in accepted:
+                    overlap_start = max(cand.start, acc.start)
+                    overlap_end = min(cand.end, acc.end)
+                    overlap_len = max(0.0, overlap_end - overlap_start)
+                    if overlap_len > 0:
+                        ov_r = overlap_len / c_dur
+                        if ov_r > max_ov:
+                            max_ov = ov_r
+                return max_ov
+
+            best_cand = min(remaining, key=lambda c: (overlap_ratio_to_accepted(c), -c.score))
+            accepted.append(best_cand)
+            remaining.remove(best_cand)
 
     return accepted
