@@ -129,7 +129,18 @@ def test_heuristic_scorer():
     assert top.hook_title != ""
 
 @pytest.mark.asyncio
-async def test_llm_scorer_fallback():
+async def test_llm_scorer_fallback(monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings, "HUGGINGFACE_API_KEY", "")
+    monkeypatch.delenv("HUGGINGFACE_API_KEY", raising=False)
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    monkeypatch.setattr(settings, "ANTHROPIC_API_KEY", "")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setattr(settings, "OPENROUTER_API_KEY", "")
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    monkeypatch.setattr(settings, "OLLAMA_BASE_URL", "")
+    monkeypatch.delenv("OLLAMA_HOST", raising=False)
+
     signals = TimelineSignals(60)
     for s in range(10, 40):
         signals.heatmap[s] = 0.75
@@ -145,6 +156,74 @@ async def test_llm_scorer_fallback():
     )
     assert len(moments) >= 1
     assert moments[0].score >= 50
+
+@pytest.mark.asyncio
+async def test_llm_scorer_huggingface_mock(monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings, "ANTHROPIC_API_KEY", "")
+    monkeypatch.setattr(settings, "OPENROUTER_API_KEY", "")
+    monkeypatch.setattr(settings, "OLLAMA_BASE_URL", "")
+    monkeypatch.setattr(settings, "HUGGINGFACE_API_KEY", "hf_mock_key_abc")
+    monkeypatch.setenv("HUGGINGFACE_API_KEY", "hf_mock_key_abc")
+
+    mock_hf_response = {
+        "choices": [{
+            "message": {
+                "content": """```json
+[
+  {
+    "start": 10.0,
+    "end": 35.0,
+    "score": 97,
+    "hook_score": 98,
+    "engagement_score": 95,
+    "value_score": 92,
+    "shareability_score": 96,
+    "hook_title": "HF HOOK",
+    "title": "Hugging Face Top Moment",
+    "hashtags": ["#hf", "#viral"],
+    "reason": "Outstanding hook and retention",
+    "evidence": ["Heatmap Peak 98%"]
+  }
+]
+```"""
+            }
+        }]
+    }
+
+    class MockAsyncClient:
+        def __init__(self, *args, **kwargs):
+            pass
+        async def __aenter__(self):
+            return self
+        async def __aexit__(self, *args):
+            pass
+        async def post(self, url, *args, **kwargs):
+            class MockResponse:
+                status_code = 200
+                def json(self):
+                    return mock_hf_response
+            return MockResponse()
+
+    import httpx
+    monkeypatch.setattr(httpx, "AsyncClient", MockAsyncClient)
+
+    signals = TimelineSignals(60)
+    for s in range(10, 40):
+        signals.heatmap[s] = 0.95
+        signals.composite_energy[s] = 0.95
+    words = [TranscriptWord(word=f"w{i}", start=float(i), end=float(i)+0.5) for i in range(60)]
+    sentences = [TranscriptSentence(text="Hugging Face scored test sentence.", start=10.0, end=35.0)]
+
+    moments = await score_with_llm(
+        signals, sentences, words,
+        target_duration_min=20, target_duration_max=40, clip_count=1, video_duration=60
+    )
+    assert len(moments) >= 1
+    assert moments[0].title == "Hugging Face Top Moment"
+    assert moments[0].hook_title == "HF HOOK"
+    assert moments[0].score == 97
+
 
 def test_reranker_head_to_head():
     m1 = ScoredMoment(

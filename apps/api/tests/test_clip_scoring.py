@@ -195,6 +195,7 @@ async def test_score_clips_with_llm_quiet_fallback_on_connection_error(monkeypat
     monkeypatch.setattr(settings, "OLLAMA_BASE_URL", "http://127.0.0.1:59999")
     monkeypatch.setattr(settings, "ANTHROPIC_API_KEY", "")
     monkeypatch.setattr(settings, "OPENROUTER_API_KEY", "")
+    monkeypatch.setattr(settings, "HUGGINGFACE_API_KEY", "")
 
     dur = 60
     signals = MultimodalSignals(
@@ -216,4 +217,74 @@ async def test_score_clips_with_llm_quiet_fallback_on_connection_error(monkeypat
     clips = await score_clips_with_llm(signals, sentences, clip_count=1, min_dur=15, max_dur=45)
     assert len(clips) >= 1
     assert clips[0].score > 0
+
+@pytest.mark.asyncio
+async def test_score_clips_with_huggingface_llm(monkeypatch):
+    from services.clip_scoring_service import score_clips_with_llm
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "ANTHROPIC_API_KEY", "")
+    monkeypatch.setattr(settings, "OPENROUTER_API_KEY", "")
+    monkeypatch.setattr(settings, "OLLAMA_BASE_URL", "")
+    monkeypatch.setattr(settings, "HUGGINGFACE_API_KEY", "hf_test_token_123")
+    monkeypatch.setattr(settings, "HUGGINGFACE_BASE_URL", "https://router.huggingface.co/v1")
+
+    mock_hf_response = {
+        "choices": [{
+            "message": {
+                "content": """[
+                    {
+                        "start": 10.0,
+                        "end": 35.0,
+                        "hook_score": 96,
+                        "engagement_score": 92,
+                        "value_score": 88,
+                        "shareability_score": 94,
+                        "score": 93,
+                        "hook": "THE SECRET REVEALED",
+                        "title": "Hugging Face LLM Highlight",
+                        "hashtags": ["#hf", "#ai"],
+                        "reason": "Dramatic conversational revelation from HF LLM.",
+                        "evidence": ["Heatmap Peak 95%", "Speech clarity"]
+                    }
+                ]"""
+            }
+        }]
+    }
+
+    class MockAsyncClient:
+        def __init__(self, *args, **kwargs):
+            pass
+        async def __aenter__(self):
+            return self
+        async def __aexit__(self, *args):
+            pass
+        async def post(self, url, *args, **kwargs):
+            class MockResponse:
+                status_code = 200
+                def json(self):
+                    return mock_hf_response
+            return MockResponse()
+
+    import httpx
+    monkeypatch.setattr(httpx, "AsyncClient", MockAsyncClient)
+
+    dur = 60
+    signals = MultimodalSignals(
+        loudness=[0.5] * dur, burst=[0.5] * dur, scene_cuts=[0.0] * dur,
+        chapters=[0.0] * dur, heatmap=[0.8] * dur, duration_seconds=dur
+    )
+    sentences = [
+        TranscriptSentence(
+            text="First sentence begins here and builds tension.",
+            start=10.0, end=35.0, words=[TranscriptWord(word="First", start=10.0, end=11.0)]
+        )
+    ]
+
+    clips = await score_clips_with_llm(signals, sentences, clip_count=1, min_dur=15, max_dur=45)
+    assert len(clips) >= 1
+    assert clips[0].title == "Hugging Face LLM Highlight"
+    assert clips[0].hook == "THE SECRET REVEALED"
+    assert clips[0].score == 93
+
 

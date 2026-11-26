@@ -51,13 +51,16 @@ class Settings(BaseSettings):
     WHISPER_COMPUTE_TYPE: str = "int8" # int8, float16, float32
     ANTHROPIC_API_KEY: str = ""
     OPENROUTER_API_KEY: str = ""
+    HUGGINGFACE_API_KEY: str = ""
+    HUGGINGFACE_MODEL: str = "meta-llama/Llama-3.2-3B-Instruct"
+    HUGGINGFACE_BASE_URL: str = "https://router.huggingface.co/v1"
     OLLAMA_BASE_URL: str = ""
     OLLAMA_MODEL: str = "llama3.2"
     ENABLE_LOCAL_CLIPS_KITTY_ADAPTER: bool = False
 
     SENTRY_DSN: str = ""
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=[".env", "../.env", "../../.env"], extra="ignore")
 
     @property
     def allowed_origins_list(self) -> List[str]:

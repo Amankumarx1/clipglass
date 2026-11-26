@@ -29,14 +29,17 @@ async def score_with_llm(
 ) -> List[ScoredMoment]:
     """
     Multimodal LLM scoring engine with automatic fallback to deterministic heuristic fusion.
-    Supports Anthropic API, OpenRouter, or local Ollama.
+    Supports Anthropic API, OpenRouter, Hugging Face Inference API / Router, or local Ollama.
     """
     anthropic_key = os.getenv("ANTHROPIC_API_KEY") or getattr(settings, "ANTHROPIC_API_KEY", "")
     openrouter_key = os.getenv("OPENROUTER_API_KEY") or getattr(settings, "OPENROUTER_API_KEY", "")
+    hf_key = os.getenv("HUGGINGFACE_API_KEY") or os.getenv("HF_TOKEN") or getattr(settings, "HUGGINGFACE_API_KEY", "")
+    hf_model = os.getenv("HUGGINGFACE_MODEL") or getattr(settings, "HUGGINGFACE_MODEL", "meta-llama/Llama-3.2-3B-Instruct")
+    hf_base_url = os.getenv("HUGGINGFACE_BASE_URL") or getattr(settings, "HUGGINGFACE_BASE_URL", "https://router.huggingface.co/v1")
     ollama_host = os.getenv("OLLAMA_HOST") or getattr(settings, "OLLAMA_BASE_URL", "")
 
     # If no LLM key is configured, immediately run deterministic heuristic scorer
-    if not anthropic_key and not openrouter_key and not ollama_host:
+    if not anthropic_key and not openrouter_key and not hf_key and not ollama_host:
         return score_heuristic_moments(
             signals, sentences, words,
             target_duration_min, target_duration_max, clip_count, video_duration
@@ -114,6 +117,24 @@ Output JSON schema:
                             {"role": "system", "content": LLM_SYSTEM_PROMPT},
                             {"role": "user", "content": user_prompt}
                         ]
+                    }
+                )
+                if resp.status_code == 200:
+                    raw_reply = resp.json()["choices"][0]["message"]["content"]
+            elif hf_key:
+                resp = await client.post(
+                    f"{hf_base_url.rstrip('/')}/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {hf_key}",
+                        "Content-Type": "application/json"
+                    },
+                    json={
+                        "model": hf_model,
+                        "messages": [
+                            {"role": "system", "content": LLM_SYSTEM_PROMPT},
+                            {"role": "user", "content": user_prompt}
+                        ],
+                        "max_tokens": 1500
                     }
                 )
                 if resp.status_code == 200:

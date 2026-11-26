@@ -368,7 +368,11 @@ async def score_clips_with_llm(
     validates strict JSON output with 4 sub-scores and evidence, and snaps boundaries to sentences.
     Falls back gracefully to heuristic scoring if LLM fails or is unconfigured.
     """
-    if not (settings.ANTHROPIC_API_KEY or settings.OPENROUTER_API_KEY or settings.OLLAMA_BASE_URL):
+    hf_key = os.getenv("HUGGINGFACE_API_KEY") or os.getenv("HF_TOKEN") or getattr(settings, "HUGGINGFACE_API_KEY", "")
+    hf_model = os.getenv("HUGGINGFACE_MODEL") or getattr(settings, "HUGGINGFACE_MODEL", "meta-llama/Llama-3.2-3B-Instruct")
+    hf_base_url = os.getenv("HUGGINGFACE_BASE_URL") or getattr(settings, "HUGGINGFACE_BASE_URL", "https://router.huggingface.co/v1")
+
+    if not (settings.ANTHROPIC_API_KEY or settings.OPENROUTER_API_KEY or hf_key or settings.OLLAMA_BASE_URL):
         return heuristic_score_clips(signals, sentences, clip_count, min_dur, max_dur, title_prefix)
 
     # Prepare formatted transcript timeline with signal markers across the full timeline
@@ -469,6 +473,24 @@ TRANSCRIPT TIMELINE:
                     json={
                         "model": "meta-llama/llama-3.2-3b-instruct:free",
                         "messages": [{"role": "user", "content": prompt}]
+                    }
+                )
+                if res.status_code == 200:
+                    data = res.json()
+                    response_text = data.get("choices", [{}])[0].get("message", {}).get("content", "")
+
+        elif hf_key:
+            async with httpx.AsyncClient(timeout=30.0) as client:
+                res = await client.post(
+                    f"{hf_base_url.rstrip('/')}/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {hf_key}",
+                        "Content-Type": "application/json"
+                    },
+                    json={
+                        "model": hf_model,
+                        "messages": [{"role": "user", "content": prompt}],
+                        "max_tokens": 1500
                     }
                 )
                 if res.status_code == 200:
