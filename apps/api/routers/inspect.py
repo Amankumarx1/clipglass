@@ -154,8 +154,8 @@ async def audio_stream_endpoint(request: Request, url: str):
 
     # 1. Check if an active/ready job already has this audio downloaded
     try:
-        from services.queue_service import queue_service
-        for job_id, rec in queue_service.jobs.items():
+        from services.queue_service import job_manager
+        for job_id, rec in job_manager.jobs.items():
             if rec.request and rec.request.url == url and rec.state == "ready" and rec.file_path and os.path.exists(rec.file_path):
                 from fastapi.responses import FileResponse
                 return FileResponse(
@@ -198,9 +198,14 @@ async def audio_stream_endpoint(request: Request, url: str):
 
             audio_source_url = formats[-1]["url"]
 
-            # Stream transcoded MP3 via FFmpeg
+            # Stream transcoded MP3 via FFmpeg with required headers to prevent 403
+            http_hdrs = info.get("http_headers") or {}
+            ua = http_hdrs.get("User-Agent") or "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+            header_str = f"User-Agent: {ua}\r\n"
+
             cmd = [
                 "ffmpeg", "-y",
+                "-headers", header_str,
                 "-reconnect", "1", "-reconnect_streamed", "1",
                 "-reconnect_delay_max", "5",
                 "-ss", "0",
