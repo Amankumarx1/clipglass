@@ -124,7 +124,14 @@
     if (window.showToast) window.showToast(`Downloading "${safeName}" to your PC...`, 'info');
     try {
       const res = await fetch(url);
-      if (!res.ok) throw new Error('Fetch failed');
+      if (!res.ok) {
+        let errDesc = `Download failed (status ${res.status})`;
+        try {
+          const errData = await res.json();
+          errDesc = errData.detail?.explanation || errData.detail?.title || errData.detail || errDesc;
+        } catch (_) {}
+        throw new Error(errDesc);
+      }
       const blob = await res.blob();
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -137,14 +144,10 @@
         URL.revokeObjectURL(blobUrl);
       }, 1500);
       if (window.showToast) window.showToast(`Downloaded "${safeName}" to PC!`, 'success');
-    } catch {
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = safeName;
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => a.remove(), 250);
-      if (window.showToast) window.showToast(`Downloading "${safeName}"...`, 'success');
+    } catch (err) {
+      console.warn('Download error:', err);
+      if (window.showToast) window.showToast('Could not download file: ' + err.message, 'error');
+      else alert('Could not download file: ' + err.message);
     }
   }
   window.downloadFileToPc = downloadFileToPc;

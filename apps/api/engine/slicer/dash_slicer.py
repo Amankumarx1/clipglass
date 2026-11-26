@@ -1,4 +1,5 @@
 import os
+import sys
 import subprocess
 import shutil
 from typing import Tuple, Optional
@@ -31,8 +32,14 @@ def slice_with_ytdlp_sections(
         except Exception:
             pass
 
-    cmd = [
-        "yt-dlp",
+    # Resolve yt-dlp executable reliably on all platforms and virtualenvs
+    ytdlp_candidate = shutil.which("yt-dlp") or os.path.join(os.path.dirname(sys.executable), "yt-dlp.exe")
+    if ytdlp_candidate and os.path.exists(ytdlp_candidate):
+        base_cmd = [ytdlp_candidate]
+    else:
+        base_cmd = [sys.executable, "-m", "yt_dlp"]
+
+    cmd = base_cmd + [
         "--download-sections", section_arg,
         "-f", "bestvideo[height<=1080][vcodec^=avc1]+bestaudio[ext=m4a]/bestvideo[height<=1080]+bestaudio/best",
         "--force-keyframes-at-cuts",

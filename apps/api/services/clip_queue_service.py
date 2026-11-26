@@ -77,6 +77,9 @@ class ClipJobManager:
         if source_video:
             record.source_video = source_video
             record.source_title = source_title or "Uploaded Video"
+        elif request.url and not request.url.startswith("local://"):
+            record.source_video = request.url
+            record.source_title = source_title or "YouTube Video"
 
         with self._lock:
             # 1 active job per IP limit rule
@@ -150,10 +153,11 @@ class ClipJobManager:
         # If URL is a public YouTube stream, run the Zero-Full-Download Stream-Slicing Engine!
         is_mocked_test = (
             getattr(ingest_video_and_metadata, '__name__', '') == '<lambda>' or
-            bool(record.source_video)
+            bool(record.source_video and os.path.exists(record.source_video))
         )
 
         if not is_mocked_test:
+            record.source_video = req.url
             record.stage = "probe"
             record.percent = 15.0
             record.active_step = "Probing video signals with Zero-Full-Download pipeline (0 MB video)..."

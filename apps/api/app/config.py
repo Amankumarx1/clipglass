@@ -1,12 +1,14 @@
 import os
+import sys
 import shutil
 from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import List
 
-# Ensure FFmpeg and local runtimes are in PATH on Windows
+# Ensure FFmpeg, virtualenv tools (yt-dlp), and local runtimes are in PATH on Windows
 if os.name == "nt":
     extra_paths = [
+        Path(sys.executable).parent,
         Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "nodejs",
         Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Python" / "Python312",
         Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Python" / "Python312" / "Scripts",

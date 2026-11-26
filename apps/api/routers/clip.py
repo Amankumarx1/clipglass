@@ -318,15 +318,17 @@ async def render_clip(job_id: str, cid: str):
     if not matched_clip:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Clip moment not found.")
 
-    is_remote = record.source_video and (record.source_video.startswith("http://") or record.source_video.startswith("https://"))
-    if not record.source_video or (not is_remote and not os.path.exists(record.source_video)):
+    source_video = record.source_video or (record.request.url if record.request and not record.request.url.startswith("local://") else None)
+    is_remote = source_video and (source_video.startswith("http://") or source_video.startswith("https://"))
+    if not source_video or (not is_remote and not os.path.exists(source_video)):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Source video is not available.")
 
+    record.source_video = source_video
     matched_clip.status = 'rendering'
     record.emit_update()
 
     success, mp4_path, err_msg = render_clip_segment(
-        record.source_video,
+        source_video,
         record.job_dir,
         matched_clip
     )
@@ -363,7 +365,9 @@ async def download_clip(job_id: str, cid: str, range: str = Header(None)):
         matched_clip = next((c for c in record.clips if c.clipId == valid_cid), None)
         if matched_clip:
             from services.clip_render_service import render_clip_segment
-            success, _, err = render_clip_segment(record.source_video, record.job_dir, matched_clip)
+            source_video = record.source_video or (record.request.url if record.request and not record.request.url.startswith("local://") else None)
+            record.source_video = source_video
+            success, _, err = render_clip_segment(source_video, record.job_dir, matched_clip)
             if success and os.path.exists(file_path):
                 matched_clip.status = "ready"
                 matched_clip.videoUrl = f"/api/clip/jobs/{job_id}/clips/{valid_cid}/download"
@@ -420,9 +424,11 @@ async def export_all_clips(job_id: str):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Clip job not found.")
 
     # Render any unrendered clips first
+    source_video = record.source_video or (record.request.url if record.request and not record.request.url.startswith("local://") else None)
+    record.source_video = source_video
     for clip in record.clips:
         if clip.status != 'ready':
-            success, _, _ = render_clip_segment(record.source_video, record.job_dir, clip)
+            success, _, _ = render_clip_segment(source_video, record.job_dir, clip)
             if success:
                 clip.status = 'ready'
 

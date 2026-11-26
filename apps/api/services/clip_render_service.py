@@ -190,6 +190,9 @@ def render_clip_segment(
 
     dur = max(1.0, clip.end - clip.start)
 
+    if not source_video:
+        return False, None, f"No source video URL or path available for clip {clip.clipId}"
+
     # 0. Zero-Download On-Demand Slicing: If source is remote YouTube URL, fetch ONLY this clip's time range
     actual_source = source_video
     cleanup_temp_source = False

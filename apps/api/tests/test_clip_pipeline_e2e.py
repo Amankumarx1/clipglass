@@ -1,4 +1,5 @@
 import os
+import shutil
 import subprocess
 import pytest
 from fastapi.testclient import TestClient
@@ -260,3 +261,59 @@ def test_inspect_video_supports_long_duration_and_live(monkeypatch):
     assert res_live is not None
     assert res_live.isLive is True
     assert res_live.duration > 0
+
+def test_render_and_download_clip_with_remote_source(tmp_path, monkeypatch):
+    from services.clip_queue_service import clip_job_manager
+    clip_job_manager.active_jobs_per_ip["127.0.0.1"] = 0
+
+    # Synthesize small mock downloaded section
+    mock_section = tmp_path / "mock_sec.mp4"
+    cmd = [
+        "ffmpeg", "-y", "-f", "lavfi", "-i", "testsrc=size=320x240:rate=10:duration=2",
+        "-f", "lavfi", "-i", "sine=frequency=440:duration=2",
+        "-c:v", "libx264", "-c:a", "aac", str(mock_section)
+    ]
+    subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+
+    def mock_download_section(url, job_dir, clip_id, start, end):
+        target = os.path.join(job_dir, f"raw_section_{clip_id}.mp4")
+        shutil.copyfile(str(mock_section), target)
+        return target
+
+    monkeypatch.setattr("services.clip_render_service.download_clip_section", mock_download_section)
+
+    req = ClipJobCreateRequest(
+        url="https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        consent=True
+    )
+    job_id = clip_job_manager.create_job(req, "127.0.0.1")
+    rec = clip_job_manager.get_job(job_id)
+    rec.job_dir = str(tmp_path)
+
+    cid = "remotetest01"
+    clip = ClipMoment(
+        clipId=cid,
+        start=1.0,
+        end=3.0,
+        duration=2.0,
+        score=95,
+        hook="REMOTE HOOK",
+        title="Remote Render Test",
+        reason="Testing remote video render and download",
+        status="discovered"
+    )
+    rec.clips.append(clip)
+
+    # 1. Test POST render
+    render_res = client.post(f"/api/clip/jobs/{job_id}/clips/{cid}/render")
+    assert render_res.status_code == 200
+    assert render_res.json()["clip"]["status"] == "ready"
+
+    # 2. Test GET download
+    download_res = client.get(f"/api/clip/jobs/{job_id}/clips/{cid}/download")
+    assert download_res.status_code == 200
+    assert download_res.headers["content-type"] == "video/mp4"
+    assert len(download_res.content) > 1000
+
+    clip_job_manager.active_jobs_per_ip["127.0.0.1"] = 0
+
