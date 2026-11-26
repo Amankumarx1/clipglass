@@ -11,6 +11,8 @@ def clean_stale_storage_on_startup():
     """Clear all stale ephemeral folders and files on startup so the disk can never bloat."""
     if os.path.exists(settings.TEMP_STORAGE_DIR):
         for item in os.listdir(settings.TEMP_STORAGE_DIR):
+            if item == ".gitkeep":
+                continue
             item_path = os.path.join(settings.TEMP_STORAGE_DIR, item)
             try:
                 if os.path.isdir(item_path):
