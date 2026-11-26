@@ -152,21 +152,23 @@ async def audio_stream_endpoint(request: Request, url: str):
     if not is_valid:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=err.model_dump() if err else "Invalid URL")
 
-    # 1. Check if an active/ready job already has this audio downloaded
+    # 1. Check if an active/ready job already has this exact canonical audio downloaded
     try:
         from services.queue_service import job_manager
         for job_id, rec in job_manager.jobs.items():
-            if rec.request and rec.request.url == url and rec.state == "ready" and rec.file_path and os.path.exists(rec.file_path):
-                from fastapi.responses import FileResponse
-                return FileResponse(
-                    path=rec.file_path,
-                    media_type="audio/mpeg",
-                    headers={
-                        "Content-Disposition": 'inline; filename="stream.mp3"',
-                        "Accept-Ranges": "bytes",
-                        "Cache-Control": "no-cache",
-                    }
-                )
+            if rec.request and rec.state == "ready" and rec.file_path and os.path.exists(rec.file_path):
+                is_valid_rec, canonical_rec, _ = validate_youtube_url(rec.request.url)
+                if is_valid_rec and canonical_rec == canonical_url:
+                    from fastapi.responses import FileResponse
+                    return FileResponse(
+                        path=rec.file_path,
+                        media_type="audio/mpeg",
+                        headers={
+                            "Content-Disposition": 'inline; filename="stream.mp3"',
+                            "Accept-Ranges": "bytes",
+                            "Cache-Control": "no-cache",
+                        }
+                    )
     except Exception:
         pass
 
@@ -251,6 +253,11 @@ async def audio_stream_endpoint(request: Request, url: str):
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Audio streaming error: {str(e)}")
+        err_msg = str(e)
+        if "unavailable" in err_msg.lower():
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="This video is unavailable on YouTube.")
+        if "sign in" in err_msg.lower() or "bot" in err_msg.lower():
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="YouTube requires sign-in or verification for this video.")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Audio streaming error: {err_msg}")
 
 

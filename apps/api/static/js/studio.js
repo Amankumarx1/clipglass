@@ -1142,12 +1142,12 @@
       this.hasMediaLoaded = false;
 
       this.trackMetadata = {
-        name: 'Jaadu — Darshan Raval.mp3',
+        name: 'Studio Demo Track.mp3',
         format: 'MP3',
         bitrate: '320 kbps',
-        durationStr: '04:32',
-        durationSec: 272,
-        sizeStr: '8.5 MB',
+        durationStr: '00:30',
+        durationSec: 30,
+        sizeStr: '1.2 MB',
         thumbnail: null
       };
 

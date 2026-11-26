@@ -98,11 +98,11 @@
         <div class="flex items-center gap-2 min-w-0">
           <span class="text-[10px] font-bold text-[#ff5a1f] uppercase tracking-wider shrink-0">Audio Track:</span>
           <span id="workspaceSongTitle" class="font-semibold text-white truncate max-w-[200px] sm:max-w-xs">
-            Jaadu — Darshan Raval.mp3
+            Studio Demo Track.mp3
           </span>
           <span class="text-white/20">·</span>
           <span id="workspaceSongMeta" class="text-[10px] font-mono shrink-0">
-            MP3 · 320 kbps · 04:32
+            MP3 · 320 kbps · 00:30
           </span>
         </div>
         <div class="flex items-center gap-3 shrink-0">
@@ -1060,7 +1060,7 @@
 
     <div class="flex flex-col items-center">
       <span id="completedSongName" class="font-bold text-xs sm:text-sm text-white truncate max-w-xs">
-        Jaadu — Darshan Raval.mp3
+        Studio Demo Track.mp3
       </span>
       <span id="completedSongMeta" class="text-xs font-mono text-slate-400 mt-0.5">
         MP3 · 320 kbps
@@ -1103,7 +1103,7 @@
 
     // Default Track Info
     window.studioEngine.trackMetadata = {
-      name: 'Jaadu — Darshan Raval.mp3',
+      name: 'Studio Demo Track.mp3',
       format: 'MP3',
       bitrate: '320 kbps',
       durationStr: '00:30',
@@ -2067,9 +2067,17 @@
     try {
       const resp = await fetch(audioUrl);
       if (!resp.ok) {
-        throw new Error(`Failed to stream audio (status ${resp.status})`);
+        let streamErr = `Failed to stream audio (status ${resp.status})`;
+        try {
+          const jsonErr = await resp.json();
+          streamErr = jsonErr.detail?.explanation || jsonErr.detail || streamErr;
+        } catch (_) {}
+        throw new Error(streamErr);
       }
       const arrayBuffer = await resp.arrayBuffer();
+      if (!arrayBuffer || arrayBuffer.byteLength === 0) {
+        throw new Error('Received empty audio stream');
+      }
       const ctx = window.studioEngine.ensureContext();
       if (ctx.state === 'suspended') {
         try { await ctx.resume(); } catch (e) {}
@@ -2088,8 +2096,10 @@
       if (trackTitle) {
         window.studioEngine.trackMetadata.name = trackTitle.endsWith('.mp3') ? trackTitle : `${trackTitle}.mp3`;
       }
-      document.getElementById('workspaceSongTitle').textContent = window.studioEngine.trackMetadata.name;
-      document.getElementById('workspaceSongMeta').textContent = `${window.studioEngine.trackMetadata.format || 'MP3'} · 320 kbps · ${durStr}`;
+      const titleElem = document.getElementById('workspaceSongTitle');
+      if (titleElem) titleElem.textContent = window.studioEngine.trackMetadata.name;
+      const metaElem = document.getElementById('workspaceSongMeta');
+      if (metaElem) metaElem.textContent = `${window.studioEngine.trackMetadata.format || 'MP3'} · 320 kbps · ${durStr}`;
       const totalElem = document.getElementById('timecodeTotal');
       if (totalElem) totalElem.textContent = durStr;
       window.studioEngine.rebuildDSPChain();
@@ -2099,7 +2109,7 @@
       return true;
     } catch (err) {
       console.error('Audio load error:', err);
-      if (window.showToast) window.showToast('Could not decode audio stream: ' + err.message, 'error');
+      if (window.showToast) window.showToast('Could not load audio: ' + err.message, 'error');
       return false;
     }
   }
@@ -2115,30 +2125,50 @@
 
     const btn = document.getElementById('fetchUrlBtn');
     if (btn) btn.textContent = 'Fetching...';
-    if (window.showToast) window.showToast('Fetching media stream from link...', 'fetching');
+    if (window.showToast) window.showToast('Inspecting YouTube link...', 'fetching');
 
     try {
       const inspectRes = await fetch(`/api/inspect?url=${encodeURIComponent(url)}`);
+      if (!inspectRes.ok) {
+        let errMsg = 'Video is unavailable or cannot be inspected';
+        try {
+          const errData = await inspectRes.json();
+          errMsg = errData.detail?.explanation || errData.detail?.title || errData.detail || errMsg;
+        } catch (_) {}
+        throw new Error(errMsg);
+      }
       const inspectData = await inspectRes.json();
-      if (window.showToast) window.showToast(`✓ Link inspected: "${inspectData.title || 'Track'}" loading audio...`, 'info');
+      if (!inspectData || !inspectData.title) {
+        throw new Error('Video title could not be retrieved from link');
+      }
 
-      const mins = Math.floor((inspectData.duration || 214) / 60);
-      const secs = (inspectData.duration || 214) % 60;
+      if (window.showToast) window.showToast(`✓ Found: "${inspectData.title}". Loading audio stream...`, 'info');
+
+      // Load actual audio stream into StudioEngine so the user hears the YT link audio!
+      const streamUrl = `/api/audio-stream?url=${encodeURIComponent(url)}`;
+      const loaded = await loadAudioBufferFromUrl(streamUrl, inspectData.title);
+      if (!loaded) {
+        throw new Error('Failed to load audio stream into Studio engine');
+      }
+
+      // Update metadata & duration if needed
+      const dur = inspectData.duration || window.studioEngine.trackMetadata.durationSec || 0;
+      const mins = Math.floor(dur / 60);
+      const secs = dur % 60;
       const durStr = `${mins < 10 ? '0' : ''}${mins}:${secs < 10 ? '0' : ''}${secs}`;
 
-      window.studioEngine.trackMetadata = {
-        name: (inspectData.title || 'Imported Stream') + '.mp3',
-        format: 'MP3',
-        bitrate: '320 kbps',
-        durationStr: durStr,
-        durationSec: inspectData.duration || 214,
-        sizeStr: '8.5 MB',
-        thumbnail: inspectData.thumbnail || null
-      };
+      window.studioEngine.trackMetadata.durationSec = dur;
+      window.studioEngine.trackMetadata.durationStr = durStr;
+      window.studioEngine.trackMetadata.thumbnail = inspectData.thumbnail || null;
+      const metaElem = document.getElementById('workspaceSongMeta');
+      if (metaElem) metaElem.textContent = `MP3 · 320 kbps · ${durStr}`;
+      const totalElem = document.getElementById('timecodeTotal');
+      if (totalElem) totalElem.textContent = durStr;
 
-      document.getElementById('workspaceSongTitle').textContent = window.studioEngine.trackMetadata.name;
-      document.getElementById('workspaceSongMeta').textContent = `MP3 · 320 kbps · ${durStr}`;
-      document.getElementById('timecodeTotal').textContent = durStr;
+      // Clean query params from URL address bar so old jobId/title don't linger
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
 
       // Close import pop-up modal if open
       const drawer = document.getElementById('audioImportDrawer');
@@ -2148,10 +2178,6 @@
       }
 
       if (btn) btn.textContent = '[FETCH]';
-
-      // Load actual audio stream into StudioEngine so the user hears the YT link audio!
-      const streamUrl = `/api/audio-stream?url=${encodeURIComponent(url)}`;
-      await loadAudioBufferFromUrl(streamUrl, inspectData.title || 'Imported Stream');
 
       // Kick off background conversion job for offline download/history
       fetch('/api/v1/jobs', {
@@ -2169,8 +2195,8 @@
     } catch (err) {
       console.error('Fetch error:', err);
       if (btn) btn.textContent = '[FETCH]';
-      if (window.showToast) window.showToast('Could not inspect audio stream: ' + err.message, 'error');
-      else alert('Could not inspect audio stream: ' + err.message);
+      if (window.showToast) window.showToast('Could not fetch audio: ' + err.message, 'error');
+      else alert('Could not fetch audio: ' + err.message);
     }
   };
 

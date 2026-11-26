@@ -210,7 +210,7 @@ def map_ytdlp_error(error_str: str) -> FriendlyError:
         return FriendlyError(code="age-restricted", **FRIENDLY_ERRORS["age-restricted"])
     if "not available in your country" in lower or "geo-restricted" in lower or "region" in lower:
         return FriendlyError(code="region-blocked", **FRIENDLY_ERRORS["region-blocked"])
-    if "video unavailable" in lower or "has been removed" in lower or "does not exist" in lower:
+    if "unavailable" in lower or "has been removed" in lower or "does not exist" in lower or "not found" in lower:
         return FriendlyError(code="removed", **FRIENDLY_ERRORS["removed"])
     if "live event" in lower or "is a live stream" in lower or "premieres in" in lower:
         return FriendlyError(code="live-or-premiere", **FRIENDLY_ERRORS["live-or-premiere"])
