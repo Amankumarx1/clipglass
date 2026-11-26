@@ -1952,7 +1952,20 @@
       let isExploded = false, explodeAmt = 0;
       const btnExp = $('#btnExplode'), btnRe = $('#btnReassemble'), btnAud = $('#btnAudio');
       if (btnExp) btnExp.onclick = () => { isExploded = !isExploded; btnExp.classList.toggle('active', isExploded); $('#explodeLabel').textContent = isExploded ? 'Assemble' : 'Exploded View'; playHaptic(isExploded ? 'explode' : 'dock') };
-      if (btnRe) btnRe.onclick = () => { T = 0; window.T = 0; introStart = performance.now(); isExploded = false; document.body.classList.remove('ready'); if (btnExp) btnExp.classList.remove('active'); $('#explodeLabel').textContent = 'Exploded View'; tick.rv = 0; tick.w = -1; $$('.kw-item').forEach(w => w.classList.remove('on')); playHaptic('dock') };
+      if (btnRe) btnRe.onclick = () => {
+        if (isExploded) {
+          isExploded = false;
+          if (btnExp) btnExp.classList.remove('active');
+          $('#explodeLabel').textContent = 'Exploded View';
+          playHaptic('dock');
+        } else {
+          T = 0.8;
+          window.T = 0.8;
+          introStart = performance.now() - 800;
+          tick.s1 = tick.s2 = tick.s3 = tick.s4 = tick.s5 = 0;
+          playHaptic('dock');
+        }
+      };
       if (btnAud) btnAud.onclick = () => { initAudio(); soundEnabled = !soundEnabled; btnAud.classList.toggle('active', soundEnabled); $('#soundLabel').textContent = soundEnabled ? 'Sound ON' : 'Sound FX'; if (soundEnabled) playHaptic('chime') };
 
       // Equalizer icon click triggers audio feedback
@@ -2022,24 +2035,24 @@
         };
         const smRot = x => { if (x <= 0) return 0; if (x >= 1) return 1; return x * x * (3 - 2 * x) };
 
-        // 1. Headband outer structural arch drops
+        // 1. Headband outer structural arch drops (lifts gently in exploded view)
         const uBandPos = smDock(bk(.25, 1.5), .025);
         const uBandRot = smRot(bk(.25, 1.5));
-        bandG.position.y = (1 - uBandPos) * 4.2 + explodeAmt * 1.6;
+        bandG.position.y = (1 - uBandPos) * 4.2 + explodeAmt * 0.35;
         bandG.position.z = (1 - uBandPos) * .45;
         bandG.rotation.z = (1 - uBandRot) * .32;
         bandG.rotation.x = -(1 - uBandRot) * .32;
 
-        // 2. Headband inner leather comfort pad floats up
+        // 2. Headband inner leather comfort pad floats up (stays directly beneath arch)
         const uPadPos = smDock(bk(.65, 1.4), .02);
         const uPadRot = smRot(bk(.65, 1.4));
-        padG.position.y = -(1 - uPadPos) * 2.6 - explodeAmt * 1.1;
-        padG.position.z = -(1 - uPadPos) * 1.6 - explodeAmt * .4;
+        padG.position.y = -(1 - uPadPos) * 2.6 + explodeAmt * 0.12;
+        padG.position.z = -(1 - uPadPos) * 1.6;
         padG.rotation.x = (1 - uPadRot) * .4;
 
         // 3. Telescoping slider arms extend
         const uArms = smDock(bk(1.05, 1.3), .03);
-        armParts.forEach(arm => { arm.position.y = -(1 - uArms) * .85 - explodeAmt * .35 });
+        armParts.forEach(arm => { arm.position.y = -(1 - uArms) * .85 - explodeAmt * 0.16 });
 
         // 4. Earcups Granular Exploded Hierarchy (10 Coaxial CAD Layers per Cup)
         cupAssembly.forEach((cp, i) => {
@@ -2048,21 +2061,21 @@
           // Yoke arcs in smoothly with disciplined offset
           const uYokePos = smDock(bk(1.45 + i * .1, 1.4), .025);
           const uYokeRot = smRot(bk(1.45 + i * .1, 1.4));
-          cp.yokeG.position.x = s * (1 - uYokePos) * 4.2 + s * explodeAmt * .35;
+          cp.yokeG.position.x = s * (1 - uYokePos) * 4.2 + s * explodeAmt * 0.18;
           cp.yokeG.position.y = -(1 - uYokePos) * 1.3;
           cp.yokeG.position.z = (1 - uYokePos) * 2.0;
           cp.yokeG.rotation.y = s * (1 - uYokeRot) * 2.2;
           cp.yokeG.rotation.z = s * (1 - uYokeRot) * .5;
 
-          // Pivot Pins shoot inward
+          // Pivot Pins back out slightly along hinge axis
           const uPins = smDock(bk(1.95 + i * .08, 1.15), .04);
-          cp.pinMeshes[0].position.z = -.82 - (1 - uPins) * 1.5 - explodeAmt * .15;
-          cp.pinMeshes[1].position.z = .82 + (1 - uPins) * 1.5 + explodeAmt * .15;
+          cp.pinMeshes[0].position.z = -.82 - (1 - uPins) * 1.5 - explodeAmt * 0.16;
+          cp.pinMeshes[1].position.z = .82 + (1 - uPins) * 1.5 + explodeAmt * 0.16;
 
           // Part 1: Ergonomic Circumaural Memory Foam Earpad (Innermost)
           const tCush = bk(2.95 + i * .1, 1.2);
           const uCushPos = sm(tCush);
-          cp.cushionG.position.y = -(1 - uCushPos) * 2.2 - explodeAmt * .70;
+          cp.cushionG.position.y = -(1 - uCushPos) * 2.2 - explodeAmt * 0.18;
           cp.cushionG.position.x = -s * (1 - uCushPos) * 1.0;
           const compP = cl((tCush - .75) / .25, 0, 1);
           const comp = compP > 0 && compP < 1 ? Math.sin(compP * Math.PI) * .11 : 0;
@@ -2070,52 +2083,52 @@
 
           // Part 2: Pad Mounting Backer Flange Plate
           const uMount = smDock(bk(2.75 + i * .08, 1.2), .02);
-          cp.mountPlateG.position.y = -(1 - uMount) * 1.9 - explodeAmt * .48;
+          cp.mountPlateG.position.y = -(1 - uMount) * 1.9 - explodeAmt * 0.04;
 
           // Part 3: Acoustic Baffle Plate with 16 Circular Port Vents
           const uBaffle = smDock(bk(2.55 + i * .08, 1.2), .02);
-          cp.baffleG.position.y = -(1 - uBaffle) * 1.6 - explodeAmt * .28;
+          cp.baffleG.position.y = -(1 - uBaffle) * 1.6 + explodeAmt * 0.10;
 
           // Part 4: Dynamic Transducer Core (Titanium Dome, Polished Copper Voice Coil, Chrome Neodymium Magnet)
           const uDriver = smDock(bk(2.35 + i * .08, 1.25), .03);
-          cp.driverG.position.y = -(1 - uDriver) * 1.1 - explodeAmt * .10;
+          cp.driverG.position.y = -(1 - uDriver) * 1.1 + explodeAmt * 0.24;
           cp.driverG.rotation.y = (1 - uDriver) * 1.8;
 
           // Part 5: Internal Electronics Sub-PCB with Gold Micro-Traces
           const uPcb = smDock(bk(2.25 + i * .08, 1.2), .03);
-          cp.pcbG.position.y = (1 - uPcb) * .4 + explodeAmt * .10;
+          cp.pcbG.position.y = (1 - uPcb) * .4 + explodeAmt * 0.38;
 
           // Part 6: Radiant Orange Silicone Gasket Ring
           const uGasket = smDock(bk(2.15 + i * .08, 1.2), .03);
-          cp.gasketG.position.y = (1 - uGasket) * .5 + explodeAmt * .26;
+          cp.gasketG.position.y = (1 - uGasket) * .5 + explodeAmt * 0.52;
 
           // Part 7: Floating Precision Hex Fasteners
           const uScrews = smDock(bk(2.45 + i * .08, 1.2), .03);
-          cp.screwsG.position.y = (1 - uScrews) * .8 + explodeAmt * .42;
+          cp.screwsG.position.y = (1 - uScrews) * .8 + explodeAmt * 0.66;
 
           // Part 8: Signature ClipGlass Cover Glass (Refractive Glass Lens Disc)
           const uGlass = smDock(bk(2.55 + i * .08, 1.2), .03);
-          cp.glassG.position.y = (1 - uGlass) * 1.2 + explodeAmt * .58;
+          cp.glassG.position.y = (1 - uGlass) * 1.2 + explodeAmt * 0.80;
 
           // Part 9: Outer Lathe Acoustic Shell & 3.5mm Socket
           const uShellPos = smDock(bk(2.65 + i * .1, 1.25), .03);
           const uShellRot = smRot(bk(2.65 + i * .1, 1.25));
-          cp.shellG.position.y = (1 - uShellPos) * 2.0 + explodeAmt * .78;
+          cp.shellG.position.y = (1 - uShellPos) * 2.0 + explodeAmt * 0.94;
           cp.shellG.position.x = s * (1 - uShellPos) * .8;
           cp.shellG.rotation.y = s * (1 - uShellRot) * 1.2;
 
           // Part 10: Center Machined Badge & Illuminated Golden Triangle
           const uBadge = smDock(bk(2.85 + i * .08, 1.1), .04);
-          cp.badgeG.position.y = (1 - uBadge) * 2.4 + explodeAmt * .98;
+          cp.badgeG.position.y = (1 - uBadge) * 2.4 + explodeAmt * 1.08;
         });
 
         inner.scale.setScalar(1);
 
         const hoverFade = sm(cl((T - 4.1) / 1.0, 0, 1));
         const hoverBob = (still ? 0 : Math.sin(sec * 1.1) * .08 * hoverFade);
-        H.position.set(cr.x - explodeAmt * .78, cr.y - .35 * cr.s + hoverBob + scr, 0);
-        H.scale.setScalar(cr.s * (1 - explodeAmt * .12));
-        H.rotation.y = cr.yaw + drag + smx * .45 + sp * 1.2 + explodeAmt * .26; H.rotation.x = smy * .25; H.rotation.z = -smx * .05;
+        H.position.set(cr.x - explodeAmt * 0.12, cr.y - .35 * cr.s + hoverBob + scr, 0);
+        H.scale.setScalar(cr.s * (1 - explodeAmt * 0.15));
+        H.rotation.y = cr.yaw + drag + smx * .45 + sp * 1.2 + explodeAmt * 0.22; H.rotation.x = smy * .25; H.rotation.z = -smx * .05;
 
         // Cinematic opening camera
         const uCam = cl(T / 4.4, 0, 1);
