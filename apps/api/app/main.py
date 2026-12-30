@@ -96,6 +96,8 @@ async def add_security_headers(request: Request, call_next):
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains; preload"
     if request.url.path.startswith("/static/"):
         response.headers["Cache-Control"] = "public, max-age=86400"
+    elif "text/html" in (response.headers.get("content-type") or ""):
+        response.headers["Cache-Control"] = "no-cache, must-revalidate"
     return response
 
 @app.exception_handler(StarletteHTTPException)
