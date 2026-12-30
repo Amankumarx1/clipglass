@@ -21,30 +21,13 @@
       } catch (e) {}
     })();
   </script>
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            brand: {
-              orange: '#ff5a1f',
-              red: '#f51f36',
-              dark: '#090a0f',
-              surface: '#12131a',
-              panel: '#0e0f16',
-              card: '#12131a'
-            }
-          }
-        }
-      }
-    };
-  </script>
+  <!-- Precompiled Static Tailwind CSS (Zero runtime JIT JS delay) -->
+  <link rel="stylesheet" href="/static/css/tailwind.min.css?v=20261231b">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,300;0,400;0,500;0,600;0,700;1,700&family=Space+Grotesk:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/liquid-glass.css?v=20261231">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,300;0,400;0,500;0,600;0,700;1,700&family=Space+Grotesk:wght@500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,300;0,400;0,500;0,600;0,700;1,700&family=Space+Grotesk:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
+  <link rel="stylesheet" href="/static/css/liquid-glass.css?v=20261231b">
   <script>
     window.playGlassTick = window.playGlassTick || function() {};
     window.playGlassPop = window.playGlassPop || function() {};
@@ -62,7 +45,7 @@
   <aside class="side-dock" id="sideDock" aria-label="Universal Navigation Dock">
     <!-- Top: Faceted Crimson/Orange Headphone Logo -->
     <a href="/" onclick="playGlassTick()" class="dock-logo" title="ClipGlass Home" aria-label="ClipGlass Home">
-      <img src="/static/img/logo.png" alt="ClipGlass Logo" class="w-9 h-9 object-contain drop-shadow-[0_2px_10px_rgba(255,90,31,0.55)] hover:scale-110 transition-transform" />
+      <img src="/static/img/logo.png?v=20261231b" alt="ClipGlass Logo" width="36" height="28" decoding="async" class="w-9 h-9 object-contain drop-shadow-[0_2px_10px_rgba(255,90,31,0.55)] hover:scale-110 transition-transform" />
     </a>
 
     <!-- Vertical Neon Orange Active Indicator -->
@@ -148,7 +131,7 @@
   <footer class="w-full max-w-7xl mx-auto px-6 lg:px-12 py-8 border-t border-white/[0.06] mt-16 text-[11px] text-[#8B8D98]">
     <div class="flex flex-col md:flex-row items-center justify-between gap-4">
       <div class="flex items-center gap-2.5">
-        <img src="/static/img/logo.png" alt="ClipGlass Logo" class="w-5 h-5 object-contain drop-shadow-[0_0_8px_rgba(255,90,31,0.5)]" />
+        <img src="/static/img/logo.png?v=20261231b" alt="ClipGlass Logo" width="20" height="15" decoding="async" class="w-5 h-5 object-contain drop-shadow-[0_0_8px_rgba(255,90,31,0.5)]" />
         <span class="text-white font-medium text-xs font-['Space_Grotesk']">ClipGlass</span>
         <span class="text-slate-500 hidden sm:inline">· Designed for high-speed media processing</span>
       </div>
@@ -196,8 +179,8 @@
     </div>
   </div>
 
-  <script src="/static/js/navbar.js?v=20261231"></script>
-  <script src="/static/js/app.js?v=20261231"></script>
+  <script src="/static/js/navbar.js?v=20261231b"></script>
+  <script src="/static/js/app.js?v=20261231b"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

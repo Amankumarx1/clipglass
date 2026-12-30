@@ -3,7 +3,6 @@ import shutil
 import time
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import PlainTextResponse
-import yt_dlp
 from app.config import settings
 from services.queue_service import job_manager
 from services.clip_queue_service import clip_job_manager
@@ -33,6 +32,7 @@ def _dir_size_bytes(path: str) -> int:
 @router.get("/health")
 @router.get("/api/health")
 async def health_check():
+    import yt_dlp
     ffmpeg_path = shutil.which("ffmpeg")
     active_jobs = sum(1 for j in job_manager.jobs.values() if j.state in ("queued", "downloading", "merging", "converting"))
     

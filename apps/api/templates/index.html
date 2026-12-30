@@ -27,10 +27,14 @@
     content="Download videos up to 4K, trim without re-encoding, master audio and export vertical shorts. No install, no account.">
   <link rel="icon" type="image/png" href="/static/img/icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preload" as="style"
     href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,300;0,400;0,500;0,600;0,700;1,700&family=Space+Grotesk:wght@500;600;700;800&display=swap"
-    rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/liquid-glass.css?v=20261231">
+    onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,300;0,400;0,500;0,600;0,700;1,700&family=Space+Grotesk:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
+  <link rel="stylesheet" href="/static/css/liquid-glass.css?v=20261231b">
   <script>
     window.playGlassTick = window.playGlassTick || function() {};
     window.playGlassPop = window.playGlassPop || function() {};
@@ -1444,8 +1448,8 @@
       cursor: pointer;
     }
   </style>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 </head>
 
 <body>
@@ -1463,7 +1467,7 @@
   <aside class="side-dock" id="sideDock" aria-label="Universal Navigation Dock">
     <!-- Top: Faceted Crimson/Orange Headphone Logo -->
     <a href="/" onclick="playGlassTick()" class="dock-logo" title="ClipGlass Home" aria-label="ClipGlass Home">
-      <img src="/static/img/logo.png" alt="ClipGlass Logo" class="w-9 h-9 object-contain drop-shadow-[0_2px_10px_rgba(255,90,31,0.55)] hover:scale-110 transition-transform" />
+      <img src="/static/img/logo.png?v=20261231b" alt="ClipGlass Logo" width="36" height="28" decoding="async" class="w-9 h-9 object-contain drop-shadow-[0_2px_10px_rgba(255,90,31,0.55)] hover:scale-110 transition-transform" />
     </a>
 
     <!-- Vertical Neon Orange Active Indicator -->
@@ -1850,21 +1854,21 @@
       CG.started = true;
       if (CG.fail || !window.THREE || quick) document.body.classList.add('ready');
       if (quick) skipIntro();
-      else setTimeout(() => { if (!document.body.classList.contains('ready')) document.body.classList.add('ready') }, 3200);
+      else setTimeout(() => { if (!document.body.classList.contains('ready')) document.body.classList.add('ready') }, 1100);
     }
 
-    // Active Preloader Loop (Self-sustaining 000 -> 100 countdown on first visit)
+    // Fast Active Preloader Loop (000 -> 100 in ~0.35s on first visit)
     if (!quick) {
       (function load() {
         const n = performance.now();
         const elapsed = (n - preloaderStart) / 1000;
-        lp = Math.min(1, elapsed / 0.72);
+        lp = Math.min(1, elapsed / 0.35);
         if (cnt) cnt.textContent = String(Math.round(lp * 100)).padStart(3, '0');
         if (wf) wf.style.setProperty('--p', (lp * 100) + '%');
         if (pg) pg.style.transform = 'scaleX(' + lp + ')';
         if (lp >= 1) {
           hold += .016;
-          if (hold > .08) begin();
+          if (hold > .02) begin();
         }
         if (!begun) requestAnimationFrame(load);
       })();
@@ -2050,6 +2054,7 @@
   </script>
 
   <script>
+    function initThreeHero() {
     try {
       const cv = $('#gl');
       if (!cv || !window.THREE) { throw new Error('Canvas or Three.js missing') }
@@ -2324,7 +2329,7 @@
         if (CG.started) {
           if (CG.skip || window.T === 99) { T = 99; window.T = 99 }
           else { T = Math.max(0, (t - (introStart || t)) * .001); window.T = T }
-          if (T > 2.3 && !tick.rv) { tick.rv = 1; document.body.classList.add('ready'); try { sessionStorage.setItem('cg_intro', '1') } catch (e) { } }
+          if (T > 0.85 && !tick.rv) { tick.rv = 1; document.body.classList.add('ready'); try { sessionStorage.setItem('cg_intro', '1') } catch (e) { } }
           if (T > 3.6) CG.skip = false;
 
           // Right-side intro sequence (Paste -> Pick -> Done)
@@ -2495,6 +2500,12 @@
         introEl.setAttribute('aria-hidden', 'true');
       }
     }
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initThreeHero);
+    } else {
+      initThreeHero();
+    }
 
     // Animated 3D-Perspective Spectrum Equalizer Canvas (#eq)
     (function initStudioEqualizerCanvas() {
@@ -2639,8 +2650,8 @@
     </div>
   </div>
 
-  <script src="/static/js/navbar.js?v=20261231"></script>
-  <script src="/static/js/app.js?v=20261231"></script>
+  <script src="/static/js/navbar.js?v=20261231b"></script>
+  <script src="/static/js/app.js?v=20261231b"></script>
 </body>
 
 </html>

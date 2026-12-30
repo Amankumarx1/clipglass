@@ -71,7 +71,27 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
-app.add_middleware(GZipMiddleware, minimum_size=1000)
+app.add_middleware(GZipMiddleware, minimum_size=500)
+
+_PUBLIC_HTML_ROUTES = {
+    "/",
+    "/downloader",
+    "/studio",
+    "/audio-studio",
+    "/video-trimmer",
+    "/trimmer",
+    "/auto-clip",
+    "/auto-clip/editor",
+    "/jobs",
+    "/recent",
+    "/settings",
+    "/faq",
+    "/how-it-works",
+    "/terms",
+    "/privacy",
+    "/copyright",
+    "/design",
+}
 
 @app.middleware("http")
 async def add_security_headers(request: Request, call_next):
@@ -95,9 +115,15 @@ async def add_security_headers(request: Request, call_next):
     if settings.ENVIRONMENT == "production":
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains; preload"
     if request.url.path.startswith("/static/"):
-        response.headers["Cache-Control"] = "public, max-age=86400"
+        if "v=" in request.url.query:
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        else:
+            response.headers["Cache-Control"] = "public, max-age=86400, stale-while-revalidate=604800"
     elif "text/html" in (response.headers.get("content-type") or ""):
-        response.headers["Cache-Control"] = "no-cache, must-revalidate"
+        if request.method in ("GET", "HEAD") and response.status_code == 200 and request.url.path in _PUBLIC_HTML_ROUTES:
+            response.headers["Cache-Control"] = "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400"
+        else:
+            response.headers["Cache-Control"] = "no-cache, must-revalidate"
     return response
 
 @app.exception_handler(StarletteHTTPException)

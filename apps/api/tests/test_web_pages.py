@@ -201,6 +201,19 @@ def test_static_css_and_js():
     assert css_res.status_code == 200
     assert ".glass" in css_res.text
 
+    tw_res = client.get("/static/css/tailwind.min.css?v=20261231b")
+    assert tw_res.status_code == 200
+    assert "immutable" in tw_res.headers.get("cache-control", "")
+
+    logo_res = client.get("/static/img/logo.png?v=20261231b")
+    assert logo_res.status_code == 200
+    assert len(logo_res.content) < 50_000
+
+    settings_res = client.get("/settings")
+    assert "cdn.tailwindcss.com" not in settings_res.text
+    assert "tailwind.min.css" in settings_res.text
+    assert "s-maxage=" in settings_res.headers.get("cache-control", "")
+
     js_res = client.get("/static/js/navbar.js")
     assert js_res.status_code == 200
     assert "playGlassTick" in js_res.text

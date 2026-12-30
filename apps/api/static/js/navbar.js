@@ -283,5 +283,25 @@
         mobileDrawer.classList.toggle('hidden');
       });
     }
+
+    // Hover / touch prefetch for internal navigation links to make page transitions near-instant
+    const prefetched = new Set();
+    function prefetchRoute(urlPath) {
+      if (!urlPath || prefetched.has(urlPath) || urlPath === location.pathname) return;
+      prefetched.add(urlPath);
+      try {
+        const link = document.createElement('link');
+        link.rel = 'prefetch';
+        link.as = 'document';
+        link.href = urlPath;
+        document.head.appendChild(link);
+      } catch {}
+    }
+    document.querySelectorAll('#sideDock a[href^="/"], footer a[href^="/"]').forEach(a => {
+      const path = a.getAttribute('href');
+      if (!path) return;
+      a.addEventListener('pointerenter', () => prefetchRoute(path), { once: true, passive: true });
+      a.addEventListener('touchstart', () => prefetchRoute(path), { once: true, passive: true });
+    });
   });
 })();
