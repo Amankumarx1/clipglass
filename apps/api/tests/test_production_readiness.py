@@ -451,7 +451,6 @@ def test_downloader_and_editor_complete_feature_controls():
         "optSubtitlesEnable",
         "optThumbExtract",
         "optEmbedMeta",
-        "downloaderConsentCheckbox",
         "audioWaveformCanvas",
         "doneExpiryCountdown",
         "copyCompletedFilename",
@@ -459,6 +458,7 @@ def test_downloader_and_editor_complete_feature_controls():
         "downloadStandaloneSubtitles",
     ):
         assert token in downloader_html, f"Missing {token} in downloader.html"
+    assert "downloaderConsentCheckbox" not in downloader_html
 
     editor_html = (api_root / "templates" / "auto_clip_editor.html").read_text(encoding="utf-8")
     for token in (
@@ -736,6 +736,118 @@ def test_ecc_workspace_customizations_present_and_attributed():
 
     ci_yml = (repo_root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "ecc-agentshield" in ci_yml
+
+
+def test_inspect_singleflight_coalescing_and_favicon():
+    import httpx
+    from routers import inspect as inspect_router
+    from schemas.inspect import InspectResponse
+
+    fav = client.get("/favicon.ico", follow_redirects=False)
+    assert fav.status_code == 307
+    assert fav.headers.get("location") == "/static/img/icon.png"
+
+    inspect_router.METADATA_CACHE.clear()
+    inspect_router.ip_inspect_timestamps.clear()
+    calls = {"count": 0}
+
+    def slow_inspect(url: str):
+        calls["count"] += 1
+        time.sleep(0.12)
+        return (
+            InspectResponse(
+                id="dQw4w9WgXcQ",
+                title="Coalesced Test",
+                channel="Test Channel",
+                duration=120,
+                thumbnail="",
+                defaultFilename="Coalesced Test",
+            ),
+            None,
+        )
+
+    async def _run_concurrent():
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as ac:
+            r1, r2, r3 = await asyncio.gather(
+                ac.get("/api/v1/inspect", params={"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}),
+                ac.get("/api/v1/inspect", params={"url": "https://youtu.be/dQw4w9WgXcQ"}),
+                ac.get("/api/v1/inspect", params={"url": "https://m.youtube.com/shorts/dQw4w9WgXcQ"}),
+            )
+            return [r1.status_code, r2.status_code, r3.status_code]
+
+    with patch("routers.inspect.inspect_video", side_effect=slow_inspect):
+        statuses = asyncio.run(_run_concurrent())
+        assert statuses == [200, 200, 200]
+        assert calls["count"] == 1
+
+        # Invalid URL fails fast without dispatching inspect_video
+        bad = client.get("/api/v1/inspect", params={"url": "http://127.0.0.1:8080/internal"})
+        assert bad.status_code == 400
+        assert calls["count"] == 1
+
+    inspect_router.METADATA_CACHE.clear()
+
+
+def test_inspect_video_computes_dynamic_audio_format_sizes():
+    from services.ytdlp_service import inspect_video
+
+    fake_info = {
+        "id": "dQw4w9WgXcQ",
+        "title": "Audio Format Sizing Video",
+        "channel": "ClipGlass",
+        "duration": 100,
+        "thumbnail": "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+        "formats": [
+            {"height": 1080, "vcodec": "avc1", "acodec": "none", "fps": 30, "filesize": 50_000_000},
+            {"vcodec": "none", "acodec": "opus", "abr": 160, "ext": "webm", "filesize": 2_000_000},
+        ],
+        "subtitles": {},
+        "automatic_captions": {},
+        "chapters": [],
+    }
+
+    class _FakeYDL:
+        def __init__(self, *a, **kw): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def extract_info(self, url, download=False): return fake_info
+
+    with patch("yt_dlp.YoutubeDL", _FakeYDL):
+        resp, err = inspect_video("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+
+    assert err is None and resp is not None
+    exts = {a.ext: a.approxSize for a in resp.availableAudio}
+    assert set(("opus", "m4a", "mp3", "flac", "wav")).issubset(exts.keys())
+    assert all(isinstance(sz, int) and sz > 0 for sz in exts.values())
+    assert exts["wav"] > exts["flac"] > exts["mp3"]
+
+
+def test_popup_notification_auto_dismiss_contracts():
+    api_root = Path(__file__).resolve().parent.parent
+    app_js = (api_root / "static" / "js" / "app.js").read_text(encoding="utf-8")
+    assert "mouseleave" in app_js
+    assert "cg-popup-toast" in app_js
+    assert "scheduleDismiss" in app_js
+    assert "showFloatingBanner" in app_js
+    assert "hideFloatingBanner" in app_js
+
+    css = (api_root / "static" / "css" / "liquid-glass.css").read_text(encoding="utf-8")
+    assert ".cg-popup-toast" in css
+    assert ".cg-toast-progress" in css
+    assert ".cg-floating-popup" in css
+
+    studio_html = (api_root / "templates" / "audio_studio.html").read_text(encoding="utf-8")
+    assert "alert(" not in studio_html
+
+    downloader_html = (api_root / "templates" / "downloader.html").read_text(encoding="utf-8")
+    assert "__inspectBannerTimer" in downloader_html
+    assert "cg-floating-popup" in downloader_html
+
+    auto_clip_html = (api_root / "templates" / "auto_clip.html").read_text(encoding="utf-8")
+    assert "cg-floating-popup" in auto_clip_html
+
+
 
 
 

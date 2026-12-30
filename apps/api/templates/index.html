@@ -852,6 +852,45 @@
       pointer-events: none
     }
 
+    .lb.is-valid {
+      border-color: rgba(57, 213, 255, .65);
+      box-shadow: 0 0 0 3px rgba(57, 213, 255, .18), 0 40px 60px -30px rgba(31, 102, 255, .55)
+    }
+
+    .lb.is-invalid {
+      border-color: rgba(245, 31, 54, .65);
+      box-shadow: 0 0 0 3px rgba(245, 31, 54, .18), 0 40px 60px -30px rgba(245, 31, 54, .35)
+    }
+
+    .url-status-badge {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      font-size: 12px;
+      font-weight: 800;
+      flex-shrink: 0;
+      transform: translateZ(18px);
+      transition: transform .25s var(--ease), opacity .25s
+    }
+
+    .url-status-badge.valid {
+      display: inline-flex;
+      background: rgba(31, 102, 255, .24);
+      border: 1px solid rgba(57, 213, 255, .65);
+      color: #5ee2ff;
+      box-shadow: 0 0 12px rgba(57, 213, 255, .35)
+    }
+
+    .url-status-badge.invalid {
+      display: inline-flex;
+      background: rgba(245, 31, 54, .2);
+      border: 1px solid rgba(245, 31, 54, .65);
+      color: #ff6b8b
+    }
+
     .msg {
       min-height: 20px;
       margin-top: 12px;
@@ -1216,6 +1255,112 @@
         flex-direction: column
       }
     }
+
+    /* Standalone CSS for Session History Slide-Out Drawer on / (without Tailwind CDN overhead) */
+    #sessionHistoryDrawer {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+    }
+    #sessionHistoryDrawer .cg-drawer-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    #sessionHistoryDrawer .cg-drawer-panel {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: min(100vw, 420px);
+      background: rgba(18, 19, 26, 0.98);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      padding: 24px;
+      box-shadow: -20px 0 60px rgba(0, 0, 0, 0.75);
+      border-left: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow-y: auto;
+    }
+    #sessionHistoryDrawer .cg-drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    #sessionHistoryDrawer .cg-drawer-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    #sessionHistoryDrawer .cg-drawer-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: rgba(255, 90, 31, 0.18);
+      color: #ff5a1f;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+    }
+    #sessionHistoryDrawer .cg-drawer-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+    #sessionHistoryDrawer .cg-drawer-sub {
+      font-size: 11px;
+      color: #8B8D98;
+    }
+    #sessionHistoryDrawer .cg-drawer-close {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.06);
+      color: #8B8D98;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+    }
+    #sessionHistoryDrawer .cg-drawer-close:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.14);
+    }
+    #sessionHistoryDrawer #sessionDrawerList {
+      margin-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    #sessionHistoryDrawer .cg-drawer-foot {
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+    }
+    #sessionHistoryDrawer .cg-drawer-foot a {
+      color: #ff5a1f;
+      font-weight: 600;
+    }
+    #sessionHistoryDrawer .cg-drawer-clear {
+      border: 0;
+      background: transparent;
+      color: #fb7185;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
   </style>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -1425,6 +1570,7 @@
         <div class="lbw rv">
           <form class="lb" id="f" data-tilt="4" novalidate>
             <input id="url" aria-label="YouTube link" placeholder="Paste a link. Pick a quality." autocomplete="off">
+            <span id="urlBadge" class="url-status-badge" aria-live="polite" title="URL validation status"></span>
             <button type="button" class="pst" id="pst" aria-label="Paste from clipboard">📋</button>
             <button class="gb" id="gb">Inspect &amp; download</button>
           </form>
@@ -1550,8 +1696,9 @@
         <div class="fl">
           <div class="links"><a href="/downloader">Downloader</a><a href="/studio">Studio</a><a
               href="/video-trimmer">Trimmer</a><a href="/auto-clip">Auto Clip</a><a href="/recent">Recent</a><a
-              href="/jobs">Jobs</a><a href="/settings">Settings</a><a href="/faq">Help &amp; FAQ</a><a href="#"
-              id="replay">Replay intro</a></div><span>Media is processed temporarily and deleted after 15
+              href="/jobs">Jobs</a><a href="/settings">Settings</a><a href="/how-it-works">How It Works</a><a
+              href="/faq">FAQ</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a
+              href="/copyright">DMCA</a><a href="#" id="replay">Replay intro</a></div><span>Media is processed temporarily and deleted after 15
             minutes.</span>
         </div>
       </footer>
@@ -1563,9 +1710,12 @@
     function skipIntro() {
       try { sessionStorage.setItem('cg_intro', '1') } catch (e) { }
       const introEl = document.getElementById('intro');
-      if (introEl) introEl.classList.add('hide');
-      document.body.classList.add('ready');
+      if (introEl) {
+        introEl.classList.add('hide');
+        introEl.setAttribute('aria-hidden', 'true');
+      }
       document.body.classList.add('started');
+      document.body.classList.add('ready');
       if (window.CG) { window.CG.skip = true; window.CG.ready = true; window.CG.started = true }
       if (window.GL && window.GL.skip) window.GL.skip();
       window.T = 99;
@@ -1586,44 +1736,70 @@
     const CG = window.CG = { ready: false, fail: false, started: false, skip: false };
     const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
     let seen = false; try { seen = !!sessionStorage.getItem('cg_intro') } catch (e) { }
-    const quick = seen;
+    const quick = seen || still;
     let cur = 0, lock = false;
 
     // Opening preloader elements
-    if (!quick) { try { history.scrollRestoration = 'manual' } catch (e) { } scrollTo(0, 0) } else $$('.lbx').forEach(x => x.remove());
+    if (!quick) {
+      try { history.scrollRestoration = 'manual' } catch (e) { }
+      scrollTo(0, 0);
+    } else {
+      $$('.lbx').forEach(x => x.remove());
+      skipIntro();
+    }
     const intro = $('#intro'), cnt = $('#cnt'), wf = $('#wf'), pg = $('#pg');
-    let lp = 0, lt = performance.now(), begun = false, hold = 0;
+    let lp = quick ? 1 : 0, lt = performance.now(), begun = quick, hold = 0;
     const preloaderStart = performance.now();
 
     function begin() {
       if (begun) return;
       begun = true;
-      if (intro) intro.classList.add('hide');
+      if (intro) {
+        intro.classList.add('hide');
+        intro.setAttribute('aria-hidden', 'true');
+      }
       document.body.classList.add('started');
       CG.started = true;
-      if (CG.fail || !window.THREE) document.body.classList.add('ready');
-      if (quick) setTimeout(() => document.body.classList.add('ready'), 100);
-      else setTimeout(() => { if (!document.body.classList.contains('ready')) document.body.classList.add('ready') }, 7000);
+      if (CG.fail || !window.THREE || quick) document.body.classList.add('ready');
+      if (quick) skipIntro();
+      else setTimeout(() => { if (!document.body.classList.contains('ready')) document.body.classList.add('ready') }, 3200);
     }
 
-    // Active Preloader Loop (Self-sustaining 000 -> 100 countdown)
-    (function load() {
-      const n = performance.now();
-      const elapsed = (n - preloaderStart) / 1000;
-      lp = Math.min(1, elapsed / (quick ? 0.2 : 1.15));
-      if (cnt) cnt.textContent = String(Math.round(lp * 100)).padStart(3, '0');
-      if (wf) wf.style.setProperty('--p', (lp * 100) + '%');
-      if (pg) pg.style.transform = 'scaleX(' + lp + ')';
-      if (lp >= 1) {
-        hold += .016;
-        if (hold > (quick ? 0 : .15)) begin();
-      }
-      if (!begun) requestAnimationFrame(load);
-    })();
+    // Active Preloader Loop (Self-sustaining 000 -> 100 countdown on first visit)
+    if (!quick) {
+      (function load() {
+        const n = performance.now();
+        const elapsed = (n - preloaderStart) / 1000;
+        lp = Math.min(1, elapsed / 0.72);
+        if (cnt) cnt.textContent = String(Math.round(lp * 100)).padStart(3, '0');
+        if (wf) wf.style.setProperty('--p', (lp * 100) + '%');
+        if (pg) pg.style.transform = 'scaleX(' + lp + ')';
+        if (lp >= 1) {
+          hold += .016;
+          if (hold > .08) begin();
+        }
+        if (!begun) requestAnimationFrame(load);
+      })();
+      // Unlock cleanly if visitor scrolls or presses down before intro finishes
+      const earlyUnlock = () => { if (!document.body.classList.contains('ready')) skipIntro(); };
+      addEventListener('wheel', earlyUnlock, { once: true, passive: true });
+      addEventListener('touchmove', earlyUnlock, { once: true, passive: true });
+    }
 
     const skipBtn = $('#skip');
     if (skipBtn) skipBtn.onclick = skipIntro;
-    addEventListener('keydown', e => { if (e.key === 'Escape') skipIntro() });
+    addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        const drawer = document.getElementById('sessionHistoryDrawer');
+        if (drawer && !drawer.classList.contains('hidden') && window.toggleSessionDrawer) {
+          window.toggleSessionDrawer();
+          return;
+        }
+        skipIntro();
+      } else if ((e.key === 'PageDown' || e.key === 'ArrowDown') && !document.body.classList.contains('ready')) {
+        skipIntro();
+      }
+    });
     const replayBtn = $('#replay');
     if (replayBtn) replayBtn.onclick = e => { e.preventDefault(); try { sessionStorage.removeItem('cg_intro') } catch (x) { } scrollTo(0, 0); location.reload() };
 
@@ -1669,32 +1845,102 @@
       });
     });
 
-    // Link bar form
-    const f = $('#f'), url = $('#url'), msg = $('#msg'), gb = $('#gb'), pst = $('#pst');
+    // Link bar form with live 3-state validation (empty / valid blue check / invalid warning)
+    const f = $('#f'), url = $('#url'), msg = $('#msg'), gb = $('#gb'), pst = $('#pst'), urlBadge = $('#urlBadge');
+
+    function parseValidYouTubeUrl(raw) {
+      const val = (raw || '').trim();
+      if (!val) return { state: 'empty', canonical: '' };
+      const withScheme = /^https?:\/\//i.test(val) ? val : ('https://' + val);
+      try {
+        const u = new URL(withScheme);
+        const host = u.hostname.toLowerCase();
+        const allowed = ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be'];
+        if (!allowed.includes(host) || u.username || u.password) return { state: 'invalid', canonical: '' };
+        if (u.port && u.port !== '80' && u.port !== '443') return { state: 'invalid', canonical: '' };
+        let vid = '';
+        if (host === 'youtu.be') vid = u.pathname.replace(/^\/+/, '').split('/')[0] || '';
+        else if (u.pathname.startsWith('/watch')) vid = u.searchParams.get('v') || '';
+        else if (u.pathname.startsWith('/shorts/')) vid = (u.pathname.split('/shorts/')[1] || '').split('/')[0] || '';
+        else if (u.pathname.startsWith('/live/')) vid = (u.pathname.split('/live/')[1] || '').split('/')[0] || '';
+        else if (u.pathname.startsWith('/embed/')) vid = (u.pathname.split('/embed/')[1] || '').split('/')[0] || '';
+        if (!/^[a-zA-Z0-9_-]{11}$/.test(vid)) return { state: 'invalid', canonical: '' };
+        return { state: 'valid', canonical: 'https://www.youtube.com/watch?v=' + vid };
+      } catch (_) {
+        return { state: 'invalid', canonical: '' };
+      }
+    }
+
+    function updateUrlPillState(showMsgOnInvalid = false) {
+      if (!url || !f) return { state: 'empty', canonical: '' };
+      const res = parseValidYouTubeUrl(url.value);
+      f.classList.remove('is-valid', 'is-invalid');
+      if (urlBadge) {
+        urlBadge.className = 'url-status-badge';
+        urlBadge.textContent = '';
+      }
+      if (res.state === 'valid') {
+        f.classList.add('is-valid');
+        if (urlBadge) { urlBadge.classList.add('valid'); urlBadge.textContent = '✓'; }
+        if (msg) msg.textContent = '';
+      } else if (res.state === 'invalid') {
+        f.classList.add('is-invalid');
+        if (urlBadge) { urlBadge.classList.add('invalid'); urlBadge.textContent = '!'; }
+        if (showMsgOnInvalid) setHomeInlineMessage('Enter a valid YouTube or YouTube Music video link.');
+      } else if (msg) {
+        msg.textContent = '';
+      }
+      return res;
+    }
+
+    function setHomeInlineMessage(text) {
+      if (!msg) return;
+      msg.textContent = text || '';
+      if (window.__homeMsgTimer) clearTimeout(window.__homeMsgTimer);
+      if (text) {
+        window.__homeMsgTimer = setTimeout(() => {
+          if (msg.textContent === text) msg.textContent = '';
+        }, 4000);
+      }
+    }
+
     if (pst) pst.onclick = async () => {
       try {
-        if (url) {
-          url.value = await navigator.clipboard.readText();
-          url.focus();
-          if (url.value && window.showToast) window.showToast('Link pasted! Fetching media stream...', 'fetching');
+        if (!navigator.clipboard || !navigator.clipboard.readText) throw new Error('no-clipboard');
+        const clipText = (await navigator.clipboard.readText() || '').trim();
+        if (!clipText) {
+          setHomeInlineMessage('Clipboard is empty. Copy a YouTube link or press Ctrl+V.');
+          if (window.showToast) window.showToast('Clipboard is empty. Copy a YouTube link or press Ctrl+V.', 'warning');
+          if (url) url.focus();
+          return;
         }
-        if (msg) msg.textContent = '';
+        if (url) {
+          url.value = clipText;
+          url.focus();
+          const checked = updateUrlPillState(true);
+          if (checked.state === 'valid' && window.showToast) window.showToast('Link pasted! Ready to inspect.', 'fetching');
+          else if (checked.state === 'invalid' && window.showToast) window.showToast('Please paste a valid YouTube or YouTube Music link.', 'error');
+        }
       } catch (e) {
-        if (msg) msg.textContent = 'Clipboard access is blocked. Press Ctrl+V to paste.';
+        setHomeInlineMessage('Clipboard access is blocked. Press Ctrl+V inside the input to paste.');
+        if (window.showToast) window.showToast('Clipboard blocked — click the bar and press Ctrl+V to paste.', 'warning');
+        if (url) url.focus();
       }
     };
-    if (url) url.addEventListener('input', () => { if (msg) msg.textContent = '' });
+    if (url) url.addEventListener('input', () => updateUrlPillState(false));
     if (f) f.onsubmit = e => {
       e.preventDefault();
-      const v = url ? url.value.trim() : '';
-      if (!/^(https?:\/\/)?((www|m|music)\.)?(youtube\.com|youtu\.be)\/\S+/i.test(v)) {
-        if (msg) msg.textContent = 'Enter a valid YouTube or YouTube Music link.';
+      const checked = updateUrlPillState(true);
+      if (checked.state !== 'valid') {
+        const errMsg = 'Enter a valid YouTube or YouTube Music link (e.g. youtube.com/watch?v=... or youtu.be/...).';
+        setHomeInlineMessage(errMsg);
+        if (window.showToast) window.showToast(errMsg, 'error');
         f.classList.remove('err'); void f.offsetWidth; f.classList.add('err');
         return;
       }
       if (gb) { gb.classList.add('busy'); gb.textContent = 'Opening…'; }
       if (window.showToast) window.showToast('Fetching media stream from link...', 'fetching');
-      location.href = '/downloader?url=' + encodeURIComponent(v);
+      location.href = '/downloader?url=' + encodeURIComponent(checked.canonical);
     };
 
     // Tilt & spotlight effects
@@ -1968,9 +2214,7 @@
       };
       if (btnAud) btnAud.onclick = () => { initAudio(); soundEnabled = !soundEnabled; btnAud.classList.toggle('active', soundEnabled); $('#soundLabel').textContent = soundEnabled ? 'Sound ON' : 'Sound FX'; if (soundEnabled) playHaptic('chime') };
 
-      // Equalizer icon click triggers audio feedback
-      const dockEq = $('#dockEq');
-      if (dockEq) dockEq.onclick = () => { if (btnAud) btnAud.click() };
+      // Equalizer icon in dock toggles Session History Drawer (via HTML onclick), keeping Sound FX separate
 
       // Animation Loop
       let slide = 0, spin = 0, sw = 0, mx = 0, my = 0, smx = 0, smy = 0, T = 0, last = 0, drag = 0, dragging = false, px = 0, sp = 0, introStart = null;
@@ -1992,11 +2236,11 @@
         if (CG.started) {
           if (CG.skip || window.T === 99) { T = 99; window.T = 99 }
           else { T = Math.max(0, (t - (introStart || t)) * .001); window.T = T }
-          if (T > 4.4 && !tick.rv) { tick.rv = 1; document.body.classList.add('ready'); try { sessionStorage.setItem('cg_intro', '1') } catch (e) { } }
-          if (T > 5.8) CG.skip = false;
+          if (T > 2.3 && !tick.rv) { tick.rv = 1; document.body.classList.add('ready'); try { sessionStorage.setItem('cg_intro', '1') } catch (e) { } }
+          if (T > 3.6) CG.skip = false;
 
           // Right-side intro sequence (Paste -> Pick -> Done)
-          const wi = T < 1.1 ? -1 : T < 2.2 ? 0 : T < 3.3 ? 1 : T < 4.3 ? 2 : -1;
+          const wi = T < 0.4 ? -1 : T < 1.05 ? 0 : T < 1.65 ? 1 : T < 2.25 ? 2 : -1;
           if (wi !== tick.w) {
             tick.w = wi;
             $$('.kw-item').forEach((w, k) => w.classList.toggle('on', k === wi));
@@ -2158,31 +2402,151 @@
       CG.fail = true;
       document.body.classList.add('ready');
       const introEl = document.getElementById('intro');
-      if (introEl) introEl.classList.add('hide');
+      if (introEl) {
+        introEl.classList.add('hide');
+        introEl.setAttribute('aria-hidden', 'true');
+      }
     }
+
+    // Animated 3D-Perspective Spectrum Equalizer Canvas (#eq)
+    (function initStudioEqualizerCanvas() {
+      const canvas = document.getElementById('eq');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const bands = 24;
+      const heights = new Float32Array(bands);
+      const peaks = new Float32Array(bands);
+      let hoverBand = -1;
+      let visible = true;
+
+      function resizeEq() {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(240, Math.round(rect.width * dpr));
+        const h = Math.max(200, Math.round(rect.height * dpr));
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+      }
+
+      canvas.addEventListener('pointermove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const nx = (e.clientX - rect.left) / Math.max(1, rect.width);
+        hoverBand = Math.floor(nx * bands);
+      });
+      canvas.addEventListener('pointerleave', () => { hoverBand = -1; });
+
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver((entries) => {
+          visible = entries[0]?.isIntersecting ?? true;
+        }, { threshold: 0.05 }).observe(canvas);
+      }
+
+      function renderEq(now) {
+        if (visible || still) {
+          resizeEq();
+          const w = canvas.width, h = canvas.height;
+          const t = still ? 1.2 : now * 0.0022;
+          ctx.clearRect(0, 0, w, h);
+
+          // Soft ambient glow + floor perspective grid
+          const glow = ctx.createRadialGradient(w * 0.5, h * 0.55, w * 0.05, w * 0.5, h * 0.55, w * 0.55);
+          glow.addColorStop(0, 'rgba(255, 90, 31, 0.20)');
+          glow.addColorStop(0.55, 'rgba(245, 31, 54, 0.08)');
+          glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = glow;
+          ctx.fillRect(0, 0, w, h);
+
+          const padX = w * 0.08;
+          const usableW = w - padX * 2;
+          const stepX = usableW / bands;
+          const barW = Math.max(4, stepX * 0.62);
+          const baseY = h * 0.80;
+          const maxBarH = h * 0.62;
+
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+          ctx.lineWidth = Math.max(1, w / 420);
+          for (let g = 1; g <= 4; g++) {
+            const gy = baseY - (maxBarH * g) / 4;
+            ctx.beginPath();
+            ctx.moveTo(padX * 0.6, gy);
+            ctx.lineTo(w - padX * 0.6, gy);
+            ctx.stroke();
+          }
+
+          for (let i = 0; i < bands; i++) {
+            const norm = i / (bands - 1);
+            const envelope = 0.45 + 0.55 * Math.sin(norm * Math.PI);
+            const wave = 0.5 + 0.5 * Math.sin(t * (1.4 + (i % 5) * 0.25) + i * 0.52);
+            const harmonic = 0.5 + 0.5 * Math.cos(t * 2.1 - i * 0.31);
+            const boost = hoverBand >= 0 ? Math.max(0, 0.38 - Math.abs(hoverBand - i) * 0.09) : 0;
+            const target = Math.min(1, (0.16 + 0.56 * wave * harmonic) * envelope + boost);
+            heights[i] = still ? target : heights[i] + (target - heights[i]) * 0.18;
+            if (heights[i] > peaks[i]) peaks[i] = heights[i];
+            else peaks[i] = Math.max(heights[i], peaks[i] - 0.004);
+
+            const x = padX + i * stepX + (stepX - barW) * 0.5;
+            const bh = heights[i] * maxBarH;
+            const y = baseY - bh;
+
+            const grad = ctx.createLinearGradient(0, baseY, 0, baseY - maxBarH);
+            grad.addColorStop(0, '#f51f36');
+            grad.addColorStop(0.55, '#ff5a1f');
+            grad.addColorStop(1, '#ffd23f');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            if (ctx.roundRect) ctx.roundRect(x, y, barW, bh, [barW * 0.35, barW * 0.35, 0, 0]);
+            else ctx.rect(x, y, barW, bh);
+            ctx.fill();
+
+            // Floor reflection
+            ctx.fillStyle = 'rgba(255, 90, 31, 0.16)';
+            ctx.fillRect(x, baseY + 3, barW, Math.min(h * 0.12, bh * 0.28));
+
+            // Peak-hold cap
+            const py = baseY - peaks[i] * maxBarH - Math.max(4, h * 0.014);
+            ctx.fillStyle = '#ffd23f';
+            ctx.fillRect(x, py, barW, Math.max(2, h * 0.009));
+          }
+
+          // Frequency scale markers
+          ctx.fillStyle = 'rgba(154, 156, 168, 0.75)';
+          ctx.font = `${Math.max(10, Math.round(w * 0.024))}px 'Rubik', sans-serif`;
+          ctx.textAlign = 'center';
+          [['32Hz', 0.1], ['250Hz', 0.3], ['1kHz', 0.5], ['4kHz', 0.7], ['16kHz', 0.9]].forEach(([lbl, pos]) => {
+            ctx.fillText(lbl, w * pos, h * 0.95);
+          });
+        }
+        if (!still) requestAnimationFrame(renderEq);
+      }
+      if (still) renderEq(0);
+      else requestAnimationFrame(renderEq);
+    })();
   </script>
   <!-- Persistent Session History Slide-out Drawer (Matching all other pages) -->
-  <div id="sessionHistoryDrawer" class="hidden fixed inset-0 z-[200]">
-    <div class="absolute inset-0 bg-black/70 backdrop-blur-md" onclick="toggleSessionDrawer()"></div>
-    <div class="absolute top-0 right-0 bottom-0 w-full max-w-md bg-[#12131a]/98 backdrop-blur-2xl p-6 shadow-2xl flex flex-col justify-between border-l border-white/10 overflow-y-auto">
+  <div id="sessionHistoryDrawer" class="hidden">
+    <div class="cg-drawer-backdrop" onclick="toggleSessionDrawer()"></div>
+    <div class="cg-drawer-panel">
       <div>
-        <div class="flex items-center justify-between pb-4 border-b border-white/10">
-          <div class="flex items-center gap-2.5">
-            <span class="w-8 h-8 rounded-full bg-[#ff5a1f]/20 text-[#ff5a1f] flex items-center justify-center font-bold">⏱</span>
+        <div class="cg-drawer-head">
+          <div class="cg-drawer-brand">
+            <span class="cg-drawer-icon">⏱</span>
             <div>
-              <h2 class="font-bold text-sm text-white">Recent Session</h2>
-              <p class="text-[11px] text-[#8B8D98]">15-minute ephemeral files</p>
+              <h2 class="cg-drawer-title">Recent Session</h2>
+              <p class="cg-drawer-sub">15-minute ephemeral files</p>
             </div>
           </div>
-          <button type="button" onclick="toggleSessionDrawer()" class="w-7 h-7 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-xs text-[#8B8D98] hover:text-white cursor-pointer">✕</button>
+          <button type="button" class="cg-drawer-close" onclick="toggleSessionDrawer()" aria-label="Close session drawer">✕</button>
         </div>
-        <div id="sessionDrawerList" class="mt-4 flex flex-col gap-3">
+        <div id="sessionDrawerList">
           <!-- Populated dynamically -->
         </div>
       </div>
-      <div class="pt-4 border-t border-white/10 flex items-center justify-between">
-        <a href="/recent" class="text-xs font-semibold text-[#ff5a1f] hover:underline">View All History →</a>
-        <button type="button" onclick="clearSessionHistory()" class="text-[11px] font-semibold text-rose-400 hover:underline cursor-pointer">Clear Session</button>
+      <div class="cg-drawer-foot">
+        <a href="/recent">View All History →</a>
+        <button type="button" class="cg-drawer-clear" onclick="clearSessionHistory()">Clear Session</button>
       </div>
     </div>
   </div>

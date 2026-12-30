@@ -61,65 +61,104 @@
   }
   window.formatDuration = formatDuration;
 
-  // Pop-Up Style Notification System
-  function showToast(message, type = 'info') {
+  // Pop-Up Style Notification System (Auto-dismisses cleanly across every route, including /)
+  function dismissToast() {
+    if (window.__cgToastTimer) {
+      clearTimeout(window.__cgToastTimer);
+      window.__cgToastTimer = null;
+    }
     const existing = document.getElementById('globalPopupNotification');
     if (existing) existing.remove();
+  }
+  window.dismissToast = dismissToast;
+
+  function showToast(message, type = 'info', durationMs = null) {
+    dismissToast();
 
     if (window.playGlassTick) window.playGlassTick();
 
-    const isFetching = type === 'fetching' || type === 'loading';
-    const isSuccess = type === 'success';
-    const isError = type === 'error';
+    const normalizedType = ['fetching', 'loading'].includes(type)
+      ? 'fetching'
+      : ['success', 'error', 'warning', 'info'].includes(type)
+        ? type
+        : 'info';
+
+    const iconMap = { fetching: '⚡', success: '✓', error: '✕', warning: '!', info: 'ℹ' };
+    const titleMap = {
+      fetching: 'FETCHING MEDIA',
+      success: 'SUCCESS',
+      error: 'ERROR',
+      warning: 'NOTICE',
+      info: 'NOTIFICATION',
+    };
 
     const toast = document.createElement('div');
     toast.id = 'globalPopupNotification';
-    toast.className = `fixed top-6 left-1/2 -translate-x-1/2 z-[9999] max-w-lg w-[92vw] sm:w-auto px-5 py-3.5 rounded-2xl bg-[#12131a]/95 backdrop-blur-2xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] border flex items-center justify-between gap-4 transition-all duration-300 transform -translate-y-8 scale-90 opacity-0 select-none ${
-      isFetching ? 'border-[#ff5a1f]/70 shadow-[0_0_30px_rgba(255,90,31,0.35)]' :
-      isSuccess ? 'border-emerald-500/60 shadow-[0_0_30px_rgba(16,185,129,0.3)]' :
-      isError ? 'border-rose-500/60 shadow-[0_0_30px_rgba(244,63,94,0.3)]' :
-      'border-blue-500/60 shadow-[0_0_30px_rgba(59,130,246,0.3)]'
-    }`;
-
-    const iconBadge = isFetching 
-      ? '<span class="w-8 h-8 rounded-xl bg-[#ff5a1f]/20 border border-[#ff5a1f]/40 text-[#ff5a1f] flex items-center justify-center font-bold text-sm animate-pulse shrink-0">⚡</span>'
-      : isSuccess
-      ? '<span class="w-8 h-8 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center font-bold text-sm shrink-0">✓</span>'
-      : isError
-      ? '<span class="w-8 h-8 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-400 flex items-center justify-center font-bold text-sm shrink-0">✕</span>'
-      : '<span class="w-8 h-8 rounded-xl bg-blue-500/20 border border-blue-500/40 text-blue-400 flex items-center justify-center font-bold text-sm shrink-0">ℹ</span>';
-
-    const titleTag = isFetching ? 'FETCHING MEDIA' : isSuccess ? 'SUCCESS' : isError ? 'ERROR' : 'NOTIFICATION';
-    const tagColor = isFetching ? 'text-[#ff5a1f]' : isSuccess ? 'text-emerald-400' : isError ? 'text-rose-400' : 'text-blue-400';
+    toast.setAttribute('role', normalizedType === 'error' ? 'alert' : 'status');
+    toast.className = `cg-popup-toast type-${normalizedType}`;
 
     toast.innerHTML = `
-      <div class="flex items-center gap-3.5 min-w-0">
-        ${iconBadge}
-        <div class="flex flex-col min-w-0">
-          <span class="text-[9px] font-mono font-bold tracking-wider uppercase ${tagColor}">${titleTag}</span>
-          <span class="text-xs sm:text-sm font-semibold text-white tracking-tight leading-snug">${escapeHtml(message)}</span>
+      <div class="cg-toast-main">
+        <span class="cg-toast-badge">${iconMap[normalizedType]}</span>
+        <div class="cg-toast-copy">
+          <span class="cg-toast-kicker">${titleMap[normalizedType]}</span>
+          <span class="cg-toast-msg">${escapeHtml(message)}</span>
         </div>
       </div>
-      <button type="button" onclick="this.closest('#globalPopupNotification').remove()" class="w-6 h-6 rounded-full hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center text-xs font-bold transition-colors cursor-pointer shrink-0 ml-2" title="Dismiss">
-        ✕
-      </button>
+      <button type="button" class="cg-toast-close" aria-label="Dismiss notification" title="Dismiss">✕</button>
+      <span class="cg-toast-progress" aria-hidden="true"></span>
     `;
 
     document.body.appendChild(toast);
 
-    requestAnimationFrame(() => {
-      toast.classList.remove('-translate-y-8', 'scale-90', 'opacity-0');
-      toast.classList.add('translate-y-0', 'scale-100', 'opacity-100');
+    const totalMs = Number.isFinite(durationMs) && durationMs > 0
+      ? durationMs
+      : (normalizedType === 'fetching' ? 4200 : 3400);
+
+    const bar = toast.querySelector('.cg-toast-progress');
+    const closeBtn = toast.querySelector('.cg-toast-close');
+
+    function dismissNow() {
+      if (window.__cgToastTimer) {
+        clearTimeout(window.__cgToastTimer);
+        window.__cgToastTimer = null;
+      }
+      toast.classList.remove('is-visible');
+      toast.classList.add('is-leaving');
+      setTimeout(() => toast.remove(), 290);
+    }
+
+    function scheduleDismiss(delay) {
+      if (window.__cgToastTimer) clearTimeout(window.__cgToastTimer);
+      if (bar) {
+        bar.style.transition = `transform ${delay}ms linear`;
+        requestAnimationFrame(() => {
+          bar.style.transform = 'scaleX(0)';
+        });
+      }
+      window.__cgToastTimer = setTimeout(dismissNow, delay);
+    }
+
+    if (closeBtn) closeBtn.addEventListener('click', dismissNow);
+
+    toast.addEventListener('mouseenter', () => {
+      if (window.__cgToastTimer) {
+        clearTimeout(window.__cgToastTimer);
+        window.__cgToastTimer = null;
+      }
+      if (bar) {
+        bar.style.transition = 'none';
+      }
     });
 
-    const timeoutDuration = isFetching ? 4800 : 3600;
-    const dismissTimer = setTimeout(() => {
-      toast.classList.remove('translate-y-0', 'scale-100', 'opacity-100');
-      toast.classList.add('-translate-y-8', 'scale-90', 'opacity-0');
-      setTimeout(() => toast.remove(), 300);
-    }, timeoutDuration);
+    toast.addEventListener('mouseleave', () => {
+      scheduleDismiss(Math.min(1600, totalMs));
+    });
 
-    toast.addEventListener('mouseenter', () => clearTimeout(dismissTimer));
+    requestAnimationFrame(() => {
+      toast.classList.add('is-visible');
+      scheduleDismiss(totalMs);
+    });
   }
   window.showToast = showToast;
 
@@ -127,6 +166,93 @@
     showToast(customMsg || 'Fetching media stream from link...', 'fetching');
   }
   window.notifyLinkFetching = notifyLinkFetching;
+
+  function hideFloatingBanner(bannerId, timerKey) {
+    const tKey = timerKey || `__cgBannerTimer_${bannerId}`;
+    if (window[tKey]) {
+      clearTimeout(window[tKey]);
+      window[tKey] = null;
+    }
+    const banner = document.getElementById(bannerId);
+    if (!banner) return;
+    if (banner.__cgHideTimer) {
+      clearTimeout(banner.__cgHideTimer);
+      banner.__cgHideTimer = null;
+    }
+    banner.classList.remove('is-visible');
+    banner.classList.add('is-leaving');
+    banner.__cgHideTimer = setTimeout(() => {
+      banner.classList.add('hidden');
+      banner.classList.remove('is-leaving');
+      banner.__cgHideTimer = null;
+    }, 260);
+  }
+  window.hideFloatingBanner = hideFloatingBanner;
+
+  function showFloatingBanner(bannerId, options = {}) {
+    const banner = document.getElementById(bannerId);
+    if (!banner) return;
+    dismissToast();
+
+    const durationMs = Number.isFinite(options.durationMs) && options.durationMs > 0
+      ? options.durationMs
+      : 4500;
+    const timerKey = options.timerKey || `__cgBannerTimer_${bannerId}`;
+    banner.dataset.cgTimerKey = timerKey;
+    banner.dataset.cgDurationMs = String(durationMs);
+
+    if (banner.__cgHideTimer) {
+      clearTimeout(banner.__cgHideTimer);
+      banner.__cgHideTimer = null;
+    }
+    if (window[timerKey]) {
+      clearTimeout(window[timerKey]);
+      window[timerKey] = null;
+    }
+
+    const startProgressAndTimer = (delay) => {
+      const tk = banner.dataset.cgTimerKey || timerKey;
+      if (window[tk]) clearTimeout(window[tk]);
+      const bar = banner.querySelector('.cg-toast-progress');
+      if (bar) {
+        bar.style.transition = 'none';
+        bar.style.transform = 'scaleX(1)';
+        void bar.offsetWidth;
+        bar.style.transition = `transform ${delay}ms linear`;
+        requestAnimationFrame(() => {
+          bar.style.transform = 'scaleX(0)';
+        });
+      }
+      window[tk] = setTimeout(() => hideFloatingBanner(bannerId, tk), delay);
+    };
+
+    if (!banner.dataset.cgPopupBound) {
+      banner.dataset.cgPopupBound = '1';
+      banner.addEventListener('mouseenter', () => {
+        const tk = banner.dataset.cgTimerKey;
+        if (tk && window[tk]) {
+          clearTimeout(window[tk]);
+          window[tk] = null;
+        }
+        const bar = banner.querySelector('.cg-toast-progress');
+        if (bar) bar.style.transition = 'none';
+      });
+      banner.addEventListener('mouseleave', () => {
+        if (banner.classList.contains('hidden')) return;
+        const origDur = parseInt(banner.dataset.cgDurationMs || '4500', 10) || 4500;
+        startProgressAndTimer(Math.min(1800, origDur));
+      });
+    }
+
+    banner.classList.remove('hidden', 'is-leaving');
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        banner.classList.add('is-visible');
+        startProgressAndTimer(durationMs);
+      });
+    });
+  }
+  window.showFloatingBanner = showFloatingBanner;
 
   async function downloadFileToPc(url, title) {
     if (window.playGlassPop) window.playGlassPop();

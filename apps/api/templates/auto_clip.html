@@ -60,13 +60,13 @@
       </div>
     </div>
 
-    <!-- 240 Minute Multi-Part Notice Banner (Shown when video duration > 240m) -->
-    <div id="clipDurationWarningBanner" class="hidden rounded-2xl p-4 bg-amber-500/10 border border-amber-500/30 flex flex-col gap-2.5 transition-all">
+    <!-- 240 Minute Multi-Part Floating Popup Notice (Overlays top-center, auto-dismisses cleanly) -->
+    <div id="clipDurationWarningBanner" role="status" class="hidden cg-floating-popup rounded-2xl p-4 bg-[#16130d]/95 border border-amber-500/60 shadow-[0_22px_54px_rgba(0,0,0,0.85),0_0_28px_rgba(245,165,36,0.28)] backdrop-blur-xl flex flex-col gap-2.5">
       <div class="flex items-center justify-between gap-3 flex-wrap">
-        <div class="flex items-center gap-2.5">
-          <span class="w-8 h-8 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center text-sm font-bold shadow-sm">⏱️</span>
-          <div>
-            <h4 class="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-8 h-8 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center text-sm font-bold shadow-sm shrink-0">⏱️</span>
+          <div class="min-w-0">
+            <h4 class="text-xs sm:text-sm font-bold text-white flex items-center gap-2 flex-wrap">
               <span>Extended Video Duration Detected</span>
               <span id="clipDurationBadge" class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/30">Over 240 mins</span>
             </h4>
@@ -75,13 +75,17 @@
             </p>
           </div>
         </div>
-        <div id="clipPartsCountBadge" class="px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-mono text-amber-300 font-bold">
-          2 Parts
+        <div class="flex items-center gap-2 shrink-0">
+          <div id="clipPartsCountBadge" class="px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-mono text-amber-300 font-bold">
+            2 Parts
+          </div>
+          <button type="button" onclick="hideDurationWarningBanner()" class="w-7 h-7 rounded-full bg-white/5 hover:bg-white/10 text-amber-300/70 hover:text-amber-200 flex items-center justify-center text-xs cursor-pointer" title="Dismiss notice">✕</button>
         </div>
       </div>
       <!-- Parts Timeline Chips -->
       <div id="clipPartsChipsContainer" class="flex items-center gap-2 flex-wrap pt-2 border-t border-white/5">
       </div>
+      <span class="cg-toast-progress" aria-hidden="true" style="background: linear-gradient(90deg, #d97706, #fbbf24);"></span>
     </div>
 
     <!-- PC File Upload Container (Dropzone) -->
@@ -578,7 +582,7 @@
       </div>
     </div>
 
-    <div id="explainerStatusBanner" class="hidden rounded-2xl px-4 py-3 text-xs bg-white/5 border border-white/10 text-[#EEF2FF]"></div>
+    <div id="explainerStatusBanner" role="status" class="hidden cg-floating-popup z-[10000] rounded-2xl px-4 py-3 text-xs bg-[#12131a]/95 border border-purple-500/50 text-[#EEF2FF] shadow-[0_22px_54px_rgba(0,0,0,0.85),0_0_28px_rgba(124,58,237,0.3)] backdrop-blur-xl"></div>
 
     <div id="explainerResultBox" class="hidden rounded-2xl bg-[#0E1017] border border-white/10 p-4 flex flex-col gap-3">
       <div class="flex items-center justify-between gap-2 flex-wrap">
@@ -1350,7 +1354,6 @@
   function showDurationWarningBanner(durMins, numParts, durationSec) {
     const banner = document.getElementById('clipDurationWarningBanner');
     if (!banner) return;
-    banner.classList.remove('hidden');
 
     const badge = document.getElementById('clipDurationBadge');
     if (badge) badge.textContent = `${durMins} mins (${Math.floor(durMins / 60)}h ${durMins % 60}m)`;
@@ -1376,11 +1379,23 @@
       }
       chips.innerHTML = html;
     }
+
+    if (window.showFloatingBanner) {
+      window.showFloatingBanner('clipDurationWarningBanner', { durationMs: 6200, timerKey: '__durationWarnTimer' });
+    } else {
+      banner.classList.remove('hidden');
+      if (window.__durationWarnTimer) clearTimeout(window.__durationWarnTimer);
+      window.__durationWarnTimer = setTimeout(() => hideDurationWarningBanner(), 6200);
+    }
   }
 
   function hideDurationWarningBanner() {
-    const banner = document.getElementById('clipDurationWarningBanner');
-    if (banner) banner.classList.add('hidden');
+    if (window.hideFloatingBanner) {
+      window.hideFloatingBanner('clipDurationWarningBanner', '__durationWarnTimer');
+    } else {
+      const banner = document.getElementById('clipDurationWarningBanner');
+      if (banner) banner.classList.add('hidden');
+    }
   }
 
   async function inspectClipUrl(url) {
@@ -1397,9 +1412,6 @@
 
         if (durationSec > LIMIT_SECONDS) {
           const numParts = Math.ceil(durationSec / LIMIT_SECONDS);
-          if (window.showToast) {
-            window.showToast(`⚠️ Video length is ${durMins} mins (exceeds 240 min limit). Dividing into ${numParts} parts of 240 minutes for auto clipping!`, 'info');
-          }
           showDurationWarningBanner(durMins, numParts, durationSec);
         } else {
           hideDurationWarningBanner();
@@ -2117,10 +2129,7 @@
 
     const topic = (topicEl?.value || '').trim();
     if (topic.length < 3) {
-      if (statusEl) {
-        statusEl.textContent = 'Please enter a topic of at least 3 characters.';
-        statusEl.classList.remove('hidden');
-      }
+      if (window.showToast) window.showToast('Please enter a topic of at least 3 characters.', 'warning');
       return;
     }
 
@@ -2131,9 +2140,11 @@
       submitBtn.disabled = true;
       submitBtn.textContent = 'Rendering 9:16 Explainer...';
     }
-    if (statusEl) {
+    if (window.showToast) {
+      window.showToast('Synthesizing voiceover, procedural canvas frames, and ambient audio...', 'fetching', 6000);
+    } else if (statusEl) {
       statusEl.textContent = 'Synthesizing voiceover, procedural canvas frames, and ambient audio...';
-      statusEl.classList.remove('hidden');
+      if (window.showFloatingBanner) window.showFloatingBanner('explainerStatusBanner', { durationMs: 6000 });
     }
     if (resultEl) resultEl.classList.add('hidden');
 
@@ -2153,11 +2164,12 @@
       const data = await res.json();
       if (!res.ok) {
         const msg = (data.detail && data.detail.explanation) || (typeof data.detail === 'string' ? data.detail : 'Explainer generation failed.');
-        if (statusEl) statusEl.textContent = msg;
+        if (window.showToast) window.showToast(msg, 'error');
         return;
       }
 
-      if (statusEl) statusEl.classList.add('hidden');
+      if (window.hideFloatingBanner) window.hideFloatingBanner('explainerStatusBanner');
+      if (window.showToast) window.showToast('✓ 9:16 Explainer Short generated and ready!', 'success');
       const player = document.getElementById('explainerVideoPlayer');
       const dlLink = document.getElementById('explainerDownloadLink');
       const scriptOut = document.getElementById('explainerGeneratedScript');
@@ -2169,7 +2181,7 @@
       if (scriptOut) scriptOut.textContent = data.script || '';
       if (resultEl) resultEl.classList.remove('hidden');
     } catch (err) {
-      if (statusEl) statusEl.textContent = 'Network error while generating explainer short.';
+      if (window.showToast) window.showToast('Network error while generating explainer short.', 'error');
     } finally {
       if (submitBtn) {
         submitBtn.disabled = false;

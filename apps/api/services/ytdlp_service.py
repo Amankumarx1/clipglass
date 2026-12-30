@@ -386,12 +386,19 @@ def inspect_video(url: str) -> Tuple[Optional[InspectResponse], Optional[Friendl
                     recommended=True
                 ))
 
+            def _est_audio_bytes(kbps: int) -> Optional[int]:
+                if not duration or duration <= 0:
+                    return None
+                return int((kbps * 1000 * duration) / 8)
+
             available_audio: List[AudioStreamInfo] = [
-                AudioStreamInfo(bitrate=160, acodec="opus", ext="opus", recommended=True),
-                AudioStreamInfo(bitrate=128, acodec="aac", ext="m4a"),
-                AudioStreamInfo(bitrate=320, acodec="mp3", ext="mp3"),
-                AudioStreamInfo(bitrate=256, acodec="mp3", ext="mp3"),
-                AudioStreamInfo(bitrate=192, acodec="mp3", ext="mp3"),
+                AudioStreamInfo(bitrate=160, acodec="opus", ext="opus", approxSize=best_audio_size or _est_audio_bytes(160), recommended=True),
+                AudioStreamInfo(bitrate=128, acodec="aac", ext="m4a", approxSize=_est_audio_bytes(128)),
+                AudioStreamInfo(bitrate=320, acodec="mp3", ext="mp3", approxSize=_est_audio_bytes(320)),
+                AudioStreamInfo(bitrate=256, acodec="mp3", ext="mp3", approxSize=_est_audio_bytes(256)),
+                AudioStreamInfo(bitrate=192, acodec="mp3", ext="mp3", approxSize=_est_audio_bytes(192)),
+                AudioStreamInfo(bitrate=750, acodec="flac", ext="flac", approxSize=_est_audio_bytes(750)),
+                AudioStreamInfo(bitrate=1411, acodec="pcm", ext="wav", approxSize=_est_audio_bytes(1411)),
             ]
 
             subtitles: List[SubtitleInfo] = []

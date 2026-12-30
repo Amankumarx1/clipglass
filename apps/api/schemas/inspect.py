@@ -15,6 +15,7 @@ class AudioStreamInfo(BaseModel):
     bitrate: Optional[int] = None
     acodec: Optional[str] = None
     ext: Optional[str] = None
+    approxSize: Optional[int] = None
     recommended: Optional[bool] = False
 
 class SubtitleInfo(BaseModel):

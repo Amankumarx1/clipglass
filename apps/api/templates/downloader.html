@@ -35,53 +35,75 @@
     </div>
   </div>
 
-  <!-- Main Content Workspace (Two broad zones: Expanded Left Media Preview, Right Charcoal Options Panel) -->
-  <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+  <!-- Floating Inspect Status Popup Notification (Zero layout shift, auto-disappears cleanly) -->
+  <div id="inspectNotificationBanner" role="status"
+    class="hidden cg-floating-popup rounded-2xl p-4 bg-[#101816]/95 border border-emerald-500/55 text-emerald-300 text-xs flex items-center justify-between gap-3 shadow-[0_22px_54px_rgba(0,0,0,0.85),0_0_28px_rgba(16,185,129,0.28)] backdrop-blur-xl">
+    <div class="flex items-center gap-3 min-w-0">
+      <span class="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 font-bold flex items-center justify-center shrink-0 text-sm">✓</span>
+      <div class="flex flex-col min-w-0">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="font-bold text-white text-xs truncate max-w-[340px]" id="inspectNotifyTitle">Link Inspected</span>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shrink-0">Streams Ready</span>
+        </div>
+        <span class="text-[11px] text-emerald-200/80 mt-0.5 truncate" id="inspectNotifySub">Audio and video streams successfully analyzed. Ready to download!</span>
+      </div>
+    </div>
+    <button type="button" onclick="window.hideFloatingBanner ? hideFloatingBanner('inspectNotificationBanner', '__inspectBannerTimer') : document.getElementById('inspectNotificationBanner').classList.add('hidden')"
+      aria-label="Dismiss notification"
+      class="text-emerald-400/70 hover:text-emerald-200 text-sm px-2 py-1 rounded-full hover:bg-white/10 cursor-pointer shrink-0 transition-colors">✕</button>
+    <span class="cg-toast-progress" aria-hidden="true" style="background: linear-gradient(90deg, #10b981, #34d399);"></span>
+  </div>
+
+  <!-- Main Content Workspace (Two balanced equal-height zones on desktop) -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
     <!-- Left Zone: Expanded Cinema Media Preview Box -->
-    <div class="lg:col-span-7 flex flex-col gap-4">
-      <div class="bg-[#12131a] rounded-3xl p-5 sm:p-6 border border-white/10 shadow-2xl flex flex-col gap-4">
-        <div onclick="handleDownloaderPasteClick()" title="Click to paste URL"
-          class="relative aspect-video w-full rounded-2xl overflow-hidden bg-[#0e0f16] border border-white/10 shadow-xl flex items-center justify-center cursor-pointer hover:border-[#ff5a1f]/40 transition-all group">
-          <img id="mediaThumbnail" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E"
-            alt="Video thumbnail" class="hidden w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-          <div id="mediaThumbnailPlaceholder"
-            class="flex flex-col items-center justify-center text-[#8B8D98] p-8 text-center group-hover:text-white transition-colors">
-            <span class="text-5xl mb-3 group-hover:scale-110 transition-transform">🎬</span>
-            <span class="text-sm font-semibold">Ready to inspect URL</span>
-            <span class="text-xs text-[#8B8D98] mt-1">Paste or click to preview media stream</span>
+    <div class="lg:col-span-7 flex flex-col">
+      <div id="dlPreviewCard"
+        class="bg-[#12131a] rounded-3xl p-5 sm:p-6 border border-white/10 shadow-2xl flex-1 flex flex-col justify-between gap-4 h-full">
+        <div class="flex flex-col gap-4">
+          <div onclick="handleDownloaderPasteClick()" title="Click to paste URL"
+            class="relative aspect-video w-full rounded-2xl overflow-hidden bg-[#0e0f16] border border-white/10 shadow-xl flex items-center justify-center cursor-pointer hover:border-[#ff5a1f]/40 transition-all group">
+            <img id="mediaThumbnail" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E"
+              alt="Video thumbnail" class="hidden w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+            <div id="mediaThumbnailPlaceholder"
+              class="flex flex-col items-center justify-center text-[#8B8D98] p-8 text-center group-hover:text-white transition-colors">
+              <span class="text-5xl mb-3 group-hover:scale-110 transition-transform">🎬</span>
+              <span class="text-sm font-semibold">Ready to inspect URL</span>
+              <span class="text-xs text-[#8B8D98] mt-1">Paste or click to preview media stream</span>
+            </div>
+            <div
+              class="absolute bottom-3 right-3 px-3 py-1 rounded-full bg-black/80 backdrop-blur-md text-white text-xs font-mono shadow border border-white/10">
+              <span id="mediaDuration">--:--</span>
+            </div>
           </div>
-          <div
-            class="absolute bottom-3 right-3 px-3 py-1 rounded-full bg-black/80 backdrop-blur-md text-white text-xs font-mono shadow border border-white/10">
-            <span id="mediaDuration">--:--</span>
+
+          <!-- Media Meta Info -->
+          <div class="flex flex-col gap-1.5 px-1">
+            <h2 id="mediaTitle" class="font-bold text-lg sm:text-xl text-white tracking-tight line-clamp-2">
+              Ready to Inspect &amp; Download
+            </h2>
+            <div class="flex items-center gap-3 text-xs text-[#8B8D98]">
+              <span id="mediaChannel" class="font-medium text-slate-300">Paste any YouTube URL</span>
+              <span>·</span>
+              <span id="mediaDurationText" class="font-mono">--:--</span>
+            </div>
           </div>
         </div>
 
-        <!-- Media Meta Info -->
-        <div class="flex flex-col gap-1.5 px-1">
-          <h2 id="mediaTitle" class="font-bold text-lg sm:text-xl text-white tracking-tight line-clamp-2">
-            Ready to Inspect &amp; Download
-          </h2>
-          <div class="flex items-center gap-3 text-xs text-[#8B8D98]">
-            <span id="mediaChannel" class="font-medium text-slate-300">Paste any YouTube URL</span>
-            <span>·</span>
-            <span id="mediaDurationText" class="font-mono">--:--</span>
-          </div>
-        </div>
-
-        <!-- Quick Transfer Actions -->
-        <div class="flex items-center gap-2 pt-2 border-t border-white/[0.08] flex-wrap">
+        <!-- Quick Transfer Actions (Anchored evenly along bottom of preview card) -->
+        <div class="mt-auto pt-4 border-t border-white/[0.08] grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <button type="button" onclick="openActiveInStudio()"
-            class="px-4 py-2 rounded-full bg-[#181924] hover:bg-[#222332] border border-white/10 text-xs font-semibold text-[#ff5a1f] transition-all flex items-center gap-1.5 shadow-sm">
+            class="px-4 py-2.5 rounded-full bg-[#181924] hover:bg-[#222332] border border-white/10 text-xs font-semibold text-[#ff5a1f] transition-all flex items-center justify-center gap-1.5 shadow-sm cursor-pointer">
             <span>♫</span>
             <span>Open in Studio</span>
           </button>
           <button type="button" onclick="openActiveInTrimmer()"
-            class="px-4 py-2 rounded-full bg-[#181924] hover:bg-[#222332] border border-white/10 text-xs font-semibold text-emerald-400 transition-all flex items-center gap-1.5 shadow-sm">
+            class="px-4 py-2.5 rounded-full bg-[#181924] hover:bg-[#222332] border border-white/10 text-xs font-semibold text-emerald-400 transition-all flex items-center justify-center gap-1.5 shadow-sm cursor-pointer">
             <span>✂</span>
             <span>Open in Trimmer</span>
           </button>
           <button type="button" onclick="openActiveInAutoClip()"
-            class="px-4 py-2 rounded-full bg-[#181924] hover:bg-[#222332] border border-white/10 text-xs font-semibold text-amber-400 transition-all flex items-center gap-1.5 shadow-sm">
+            class="px-4 py-2.5 rounded-full bg-[#181924] hover:bg-[#222332] border border-white/10 text-xs font-semibold text-amber-400 transition-all flex items-center justify-center gap-1.5 shadow-sm cursor-pointer">
             <span>⚡</span>
             <span>Auto Clip</span>
           </button>
@@ -89,48 +111,30 @@
       </div>
     </div>
 
-    <!-- Right Zone: Single Tall Charcoal Panel with Download Options in Vertical Sequence -->
-    <div class="lg:col-span-5 flex flex-col gap-4">
-      <!-- Inspect Status Notification Banner -->
-      <div id="inspectNotificationBanner"
-        class="hidden rounded-2xl p-4 bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs flex items-center justify-between gap-3 shadow-lg backdrop-blur-md transition-all">
-        <div class="flex items-center gap-3 min-w-0">
-          <span class="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 font-bold flex items-center justify-center shrink-0 text-sm">✓</span>
-          <div class="flex flex-col min-w-0">
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="font-bold text-white text-xs truncate max-w-[280px]" id="inspectNotifyTitle">Link Inspected</span>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shrink-0">Streams Ready</span>
-            </div>
-            <span class="text-[11px] text-emerald-200/80 mt-0.5 truncate" id="inspectNotifySub">Audio and video streams successfully analyzed. Ready to download!</span>
-          </div>
-        </div>
-        <button type="button" onclick="document.getElementById('inspectNotificationBanner').classList.add('hidden')"
-          class="text-emerald-400/60 hover:text-emerald-300 text-sm px-2 py-1 rounded cursor-pointer shrink-0">✕</button>
-      </div>
-
-      <div
-        class="bg-[#12131a] rounded-3xl p-6 sm:p-8 border border-white/10 shadow-2xl flex flex-col gap-6">
-      <!-- 0. Quick One-Click Presets -->
+    <!-- Right Zone: Balanced Charcoal Panel with Compact Dropdown Options -->
+    <div class="lg:col-span-5 flex flex-col">
+      <div id="dlOptionsCard"
+        class="bg-[#12131a] rounded-3xl p-5 sm:p-6 border border-white/10 shadow-2xl flex-1 flex flex-col justify-between gap-4 h-full">
+      <div class="flex flex-col gap-4">
+      <!-- 0. Quick Preset Dropdown (Custom & One-Click Profiles) -->
       <div>
-        <div class="flex items-center justify-between mb-2">
-          <label class="text-[10px] font-semibold text-[#8B8D98] uppercase tracking-[0.14em]">Quick Presets</label>
+        <div class="flex items-center justify-between mb-1.5">
+          <label for="quickPresetSelect" class="text-[10px] font-semibold text-[#8B8D98] uppercase tracking-[0.14em]">Quick Presets</label>
           <span id="presetStateBadge" class="text-[10px] font-mono text-slate-400">Custom</span>
         </div>
-        <div class="flex flex-wrap gap-1.5">
-          <button type="button" onclick="applyQuickPreset('best_1080p', this)"
-            class="preset-chip px-3 py-1 rounded-full text-[11px] font-semibold bg-[#0e0f16] text-slate-300 hover:text-white border border-white/10 transition-all">⚡ 1080p MP4</button>
-          <button type="button" onclick="applyQuickPreset('podcast_mp3', this)"
-            class="preset-chip px-3 py-1 rounded-full text-[11px] font-semibold bg-[#0e0f16] text-slate-300 hover:text-white border border-white/10 transition-all">🎙 Podcast MP3</button>
-          <button type="button" onclick="applyQuickPreset('flac_master', this)"
-            class="preset-chip px-3 py-1 rounded-full text-[11px] font-semibold bg-[#0e0f16] text-slate-300 hover:text-white border border-white/10 transition-all">💎 FLAC Lossless</button>
-          <button type="button" onclick="applyQuickPreset('4k_master', this)"
-            class="preset-chip px-3 py-1 rounded-full text-[11px] font-semibold bg-[#0e0f16] text-slate-300 hover:text-white border border-white/10 transition-all">🎬 4K Master</button>
-        </div>
+        <select id="quickPresetSelect" onchange="applyQuickPreset(this.value)"
+          class="w-full h-10 px-4 rounded-full text-xs font-medium bg-[#0e0f16] text-white border border-white/10 outline-none focus:border-[#ff5a1f]/60 cursor-pointer transition-colors">
+          <option value="custom" class="bg-[#0e0f16]">🎛 Custom Configuration</option>
+          <option value="best_1080p" class="bg-[#0e0f16]">⚡ Best 1080p MP4</option>
+          <option value="podcast_mp3" class="bg-[#0e0f16]">🎙 Podcast MP3 (320kbps)</option>
+          <option value="flac_master" class="bg-[#0e0f16]">💎 FLAC Lossless</option>
+          <option value="4k_master" class="bg-[#0e0f16]">🎬 4K Master (2160p)</option>
+        </select>
       </div>
 
       <!-- 1. Mode Selection (3 Compact Mode Pills) -->
       <div>
-        <label class="text-[10px] font-semibold text-[#8B8D98] uppercase tracking-[0.14em] block mb-2.5">Download
+        <label class="text-[10px] font-semibold text-[#8B8D98] uppercase tracking-[0.14em] block mb-1.5">Download
           Mode</label>
         <div class="grid grid-cols-3 gap-2 p-1 rounded-full bg-[#0e0f16] border border-white/10">
           <button type="button" id="modeVideoAudioBtn" onclick="setOutputMode('video+audio')"
@@ -148,76 +152,59 @@
         </div>
       </div>
 
-      <!-- 2. Quality & Format Controls -->
-      <div id="videoControlsSection" class="flex flex-col gap-4">
+      <!-- 2. Quality & Format Dropdown Controls -->
+      <div id="videoControlsSection" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
-          <label class="text-[10px] font-semibold text-[#8B8D98] uppercase tracking-[0.14em] block mb-2">Video
+          <label for="videoQualitySelect" class="text-[10px] font-semibold text-[#8B8D98] uppercase tracking-[0.14em] block mb-1.5">Video
             Quality</label>
-          <div id="videoQualityGroup" class="flex flex-wrap gap-2">
-            <button type="button" onclick="selectQuality('best')" data-q="best"
-              class="quality-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#ff5a1f]/20 text-white border border-[#ff5a1f]/50">Best
-              Available</button>
-            <button type="button" onclick="selectQuality('2160p')" data-q="2160p"
-              class="quality-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0e0f16] text-[#8B8D98] hover:text-white border border-white/10">2160p 4K</button>
-            <button type="button" onclick="selectQuality('1440p')" data-q="1440p"
-              class="quality-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0e0f16] text-[#8B8D98] hover:text-white border border-white/10">1440p 2K</button>
-            <button type="button" onclick="selectQuality('1080p')" data-q="1080p"
-              class="quality-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0e0f16] text-[#8B8D98] hover:text-white border border-white/10">1080p</button>
-            <button type="button" onclick="selectQuality('720p')" data-q="720p"
-              class="quality-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0e0f16] text-[#8B8D98] hover:text-white border border-white/10">720p</button>
-            <button type="button" onclick="selectQuality('480p')" data-q="480p"
-              class="quality-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0e0f16] text-[#8B8D98] hover:text-white border border-white/10">480p</button>
-            <button type="button" onclick="selectQuality('360p')" data-q="360p"
-              class="quality-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0e0f16] text-[#8B8D98] hover:text-white border border-white/10">360p</button>
-            <button type="button" onclick="selectQuality('240p')" data-q="240p"
-              class="quality-btn hidden px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0e0f16] text-[#8B8D98] hover:text-white border border-white/10">240p</button>
-            <button type="button" onclick="selectQuality('144p')" data-q="144p"
-              class="quality-btn hidden px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0e0f16] text-[#8B8D98] hover:text-white border border-white/10">144p</button>
-          </div>
+          <select id="videoQualitySelect" onchange="selectQuality(this.value)"
+            class="w-full h-10 px-4 rounded-full text-xs font-medium bg-[#0e0f16] text-white border border-white/10 outline-none focus:border-[#ff5a1f]/60 cursor-pointer transition-colors">
+            <option value="best" class="bg-[#0e0f16]">Best Available</option>
+            <option value="2160p" class="bg-[#0e0f16]">2160p 4K</option>
+            <option value="1440p" class="bg-[#0e0f16]">1440p 2K</option>
+            <option value="1080p" class="bg-[#0e0f16]">1080p Full HD</option>
+            <option value="720p" class="bg-[#0e0f16]">720p HD</option>
+            <option value="480p" class="bg-[#0e0f16]">480p SD</option>
+            <option value="360p" class="bg-[#0e0f16]">360p</option>
+            <option value="240p" class="bg-[#0e0f16] hidden" hidden>240p</option>
+            <option value="144p" class="bg-[#0e0f16] hidden" hidden>144p</option>
+          </select>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="text-[10px] font-semibold text-[#8B8D98] uppercase tracking-[0.14em] block mb-1.5">Container
-              Format</label>
-            <select id="containerFormat"
-              class="w-full h-10 px-4 rounded-full text-xs font-medium bg-[#0e0f16] text-white border border-white/10 outline-none">
-              <option value="mp4" class="bg-[#0e0f16]">MP4 (Universal compatible)</option>
-              <option value="webm" class="bg-[#0e0f16]">WebM (VP9 / AV1)</option>
-            </select>
-          </div>
-          <div>
-            <div class="flex items-center justify-between mb-1.5">
-              <label class="text-[10px] font-semibold text-[#8B8D98] uppercase tracking-[0.14em]">Custom Filename</label>
-              <button type="button" onclick="resetDownloaderFilename()" class="text-[10px] font-semibold text-[#ff5a1f] hover:underline cursor-pointer">↺ Reset</button>
-            </div>
-            <input type="text" id="customFilename" placeholder="my-media-download"
-              oninput="this.value = this.value.replace(/[\\/:*?\&quot;<>|]/g, '').slice(0, 100); markCustomPreset();"
-              class="w-full h-10 px-4 rounded-full text-xs font-medium bg-[#0e0f16] text-white border border-white/10 outline-none" />
-          </div>
+        <div>
+          <label for="containerFormat" class="text-[10px] font-semibold text-[#8B8D98] uppercase tracking-[0.14em] block mb-1.5">Container
+            Format</label>
+          <select id="containerFormat"
+            class="w-full h-10 px-4 rounded-full text-xs font-medium bg-[#0e0f16] text-white border border-white/10 outline-none focus:border-[#ff5a1f]/60 cursor-pointer transition-colors">
+            <option value="mp4" class="bg-[#0e0f16]">MP4 (Universal compatible)</option>
+            <option value="webm" class="bg-[#0e0f16]">WebM (VP9 / AV1)</option>
+          </select>
         </div>
       </div>
 
       <!-- Audio Specific Controls (Shown when audio mode active) -->
-      <div id="audioControlsSection" class="hidden flex flex-col gap-3">
-        <label class="text-[10px] font-semibold text-[#8B8D98] uppercase tracking-[0.14em] block">Audio Format &amp;
+      <div id="audioControlsSection" class="hidden">
+        <label for="audioFormatSelect" class="text-[10px] font-semibold text-[#8B8D98] uppercase tracking-[0.14em] block mb-1.5">Audio Format &amp;
           Bitrate</label>
-        <div class="flex flex-wrap gap-2">
-          <button type="button" onclick="selectAudioFormat('mp3', 320)"
-            class="audio-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#ff5a1f]/20 text-white border border-[#ff5a1f]/50">MP3
-            320k (Best)</button>
-          <button type="button" onclick="selectAudioFormat('opus', 160)"
-            class="audio-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0e0f16] text-[#8B8D98] hover:text-white border border-white/10">Opus
-            (Original)</button>
-          <button type="button" onclick="selectAudioFormat('flac', 0)"
-            class="audio-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0e0f16] text-[#8B8D98] hover:text-white border border-white/10">FLAC
-            (Lossless)</button>
-          <button type="button" onclick="selectAudioFormat('m4a', 256)"
-            class="audio-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0e0f16] text-[#8B8D98] hover:text-white border border-white/10">M4A
-            / AAC</button>
-          <button type="button" onclick="selectAudioFormat('wav', 0)"
-            class="audio-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0e0f16] text-[#8B8D98] hover:text-white border border-white/10">WAV</button>
+        <select id="audioFormatSelect" onchange="handleAudioFormatChange(this.value)"
+          class="w-full h-10 px-4 rounded-full text-xs font-medium bg-[#0e0f16] text-white border border-white/10 outline-none focus:border-[#ff5a1f]/60 cursor-pointer transition-colors">
+          <option value="mp3|320" class="bg-[#0e0f16]">MP3 320k (Best)</option>
+          <option value="opus|160" class="bg-[#0e0f16]">Opus (Original)</option>
+          <option value="flac|0" class="bg-[#0e0f16]">FLAC (Lossless)</option>
+          <option value="m4a|256" class="bg-[#0e0f16]">M4A / AAC</option>
+          <option value="wav|0" class="bg-[#0e0f16]">WAV (Uncompressed)</option>
+        </select>
+      </div>
+
+      <!-- Shared Custom Filename -->
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <label for="customFilename" class="text-[10px] font-semibold text-[#8B8D98] uppercase tracking-[0.14em]">Custom Filename</label>
+          <button type="button" onclick="resetDownloaderFilename()" class="text-[10px] font-semibold text-[#ff5a1f] hover:underline cursor-pointer">↺ Reset</button>
         </div>
+        <input type="text" id="customFilename" placeholder="my-media-download"
+          oninput="this.value = this.value.replace(/[\\/:*?\&quot;<>|]/g, '').slice(0, 100); markCustomPreset();"
+          class="w-full h-10 px-4 rounded-full text-xs font-medium bg-[#0e0f16] text-white border border-white/10 outline-none focus:border-[#ff5a1f]/60 transition-colors" />
       </div>
 
       <!-- Extras: Trimming, Subtitles, Thumbnail, Metadata & Chapters -->
@@ -275,18 +262,11 @@
           <div class="text-[10px] uppercase font-semibold text-[#8B8D98] tracking-wider mb-1.5">📑 Video Chapters (Click to Trim)</div>
           <div id="dlChaptersList" class="max-h-28 overflow-y-auto flex flex-col gap-1 pr-1"></div>
         </div>
+        </div>
       </div>
 
-      <!-- Legal Ownership / Permission Consent -->
-      <label class="flex items-start gap-2.5 p-3 rounded-2xl bg-white/[0.02] border border-white/[0.08] cursor-pointer select-none hover:border-[#ff5a1f]/40 transition-colors">
-        <input type="checkbox" id="downloaderConsentCheckbox" checked class="mt-0.5 w-4 h-4 rounded accent-[#ff5a1f] shrink-0" />
-        <span class="text-[11px] text-slate-300 leading-snug">
-          I own this media or have legal permission / license for personal offline use (<a href="/terms" class="text-[#ff5a1f] underline">Terms</a>).
-        </span>
-      </label>
-
-      <!-- 3. Download Trigger & Status Line -->
-      <div class="pt-4 border-t border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <!-- 3. Download Trigger & Status Line (Anchored at bottom to match left card) -->
+      <div class="mt-auto pt-4 border-t border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div class="flex items-center gap-2">
             <span class="text-[10px] font-semibold text-[#8B8D98] uppercase tracking-[0.14em]">Estimated Size</span>
@@ -296,7 +276,7 @@
           <p id="estimatedSizeText" class="text-xl font-bold text-white mt-0.5">--</p>
           <span id="sizeBreakdownText" class="text-[10px] text-[#8B8D98] block mt-0.5">Paste or fetch a link to calculate size</span>
         </div>
-        <div class="flex items-center gap-2.5">
+        <div class="flex items-center gap-2.5 shrink-0">
           <button type="button" id="startVideoBtn" onclick="triggerDownload('video')"
             class="btn-pill-blue px-7 py-3 text-xs font-bold tracking-wider uppercase text-white shadow-[0_0_24px_rgba(33,101,247,0.45)] hover:scale-105 active:scale-95 transition-all">
             Download Media
@@ -307,8 +287,8 @@
           </button>
         </div>
       </div>
+      </div>
     </div>
-  </div>
   </div>
 
   <!-- Processing State Modal / Panel (Restrained dark overlay) -->
@@ -515,6 +495,7 @@
       if (prefFmt) containerSel.value = prefFmt.toLowerCase();
       containerSel.addEventListener('change', () => {
         playGlassTick();
+        markCustomPreset();
         updateCalculatedSize();
       });
     }
@@ -713,9 +694,11 @@
     return Number(str);
   }
 
-  function markCustomPreset(label) {
+  function markCustomPreset(label, presetKey) {
     const badge = document.getElementById('presetStateBadge');
     if (badge) badge.textContent = label || 'Custom';
+    const sel = document.getElementById('quickPresetSelect');
+    if (sel) sel.value = presetKey || 'custom';
   }
 
   function resetDownloaderFilename() {
@@ -740,8 +723,12 @@
     updateCalculatedSize();
   }
 
-  function applyQuickPreset(presetKey, btnEl) {
+  function applyQuickPreset(presetKey) {
     playGlassTick();
+    if (!presetKey || presetKey === 'custom') {
+      markCustomPreset();
+      return;
+    }
     const available = (inspectedMediaData?.availableHeights || []).map(h => h.height);
     if (presetKey === 'best_1080p') {
       setOutputMode('video+audio');
@@ -750,19 +737,19 @@
       selectQuality(target);
       const sel = document.getElementById('containerFormat');
       if (sel) sel.value = 'mp4';
-      markCustomPreset('1080p MP4');
+      markCustomPreset('1080p MP4', 'best_1080p');
     } else if (presetKey === 'podcast_mp3') {
       setOutputMode('audio');
       selectAudioFormat('mp3', 320);
       const metaCb = document.getElementById('optEmbedMeta');
       if (metaCb) metaCb.checked = true;
-      markCustomPreset('Podcast MP3');
+      markCustomPreset('Podcast MP3', 'podcast_mp3');
     } else if (presetKey === 'flac_master') {
       setOutputMode('audio');
       selectAudioFormat('flac', 0);
       const metaCb = document.getElementById('optEmbedMeta');
       if (metaCb) metaCb.checked = true;
-      markCustomPreset('FLAC Lossless');
+      markCustomPreset('FLAC Lossless', 'flac_master');
     } else if (presetKey === '4k_master') {
       setOutputMode('video+audio');
       const target = available.length && !available.includes(2160) ? `${available[0]}p` : '2160p';
@@ -770,12 +757,8 @@
       selectQuality(target);
       const sel = document.getElementById('containerFormat');
       if (sel) sel.value = 'webm';
-      markCustomPreset('4K Master');
+      markCustomPreset('4K Master', '4k_master');
     }
-    document.querySelectorAll('.preset-chip').forEach(c => {
-      c.classList.remove('border-[#ff5a1f]/60', 'text-white', 'bg-[#ff5a1f]/15');
-    });
-    if (btnEl) btnEl.classList.add('border-[#ff5a1f]/60', 'text-white', 'bg-[#ff5a1f]/15');
     updateCalculatedSize();
   }
 
@@ -795,24 +778,42 @@
   function updateQualityButtonsUI() {
     const availableHeights = inspectedMediaData?.availableHeights || [];
     const availSet = new Set(availableHeights.map(h => h.height));
-    document.querySelectorAll('.quality-btn').forEach(b => {
-      const qVal = b.getAttribute('data-q') || '';
+    const sel = document.getElementById('videoQualitySelect');
+    if (!sel) return;
+    Array.from(sel.options).forEach(opt => {
+      const qVal = opt.value || '';
+      if (!opt.dataset.baseLabel) opt.dataset.baseLabel = opt.textContent.split(' · ')[0];
+      const baseLabel = opt.dataset.baseLabel;
       if (qVal === 'best') {
         const topH = availableHeights[0];
-        if (topH && topH.approxSize) b.title = `${topH.height}p · ${formatBytes(topH.approxSize)}`;
+        opt.textContent = (topH && topH.approxSize)
+          ? `${baseLabel} (${topH.height}p · ${formatBytes(topH.approxSize)})`
+          : baseLabel;
         return;
       }
       const num = parseInt(qVal, 10);
       if (!isNaN(num) && availableHeights.length > 0) {
         const match = availableHeights.find(h => h.height === num);
         if (match) {
-          b.classList.remove('hidden');
-          if (match.approxSize) b.title = `${match.height}p · ${formatBytes(match.approxSize)}`;
+          opt.hidden = false;
+          opt.disabled = false;
+          opt.classList.remove('hidden');
+          opt.textContent = match.approxSize ? `${baseLabel} · ${formatBytes(match.approxSize)}` : baseLabel;
         } else {
-          b.classList.add('hidden');
+          opt.hidden = true;
+          opt.disabled = true;
+          opt.classList.add('hidden');
+          opt.textContent = baseLabel;
         }
       }
     });
+    if (availableHeights.length > 0 && selectedVideoQuality !== 'best') {
+      const curNum = parseInt(selectedVideoQuality, 10);
+      if (!isNaN(curNum) && !availSet.has(curNum)) {
+        selectedVideoQuality = 'best';
+        sel.value = 'best';
+      }
+    }
   }
 
   async function inspectMedia(url) {
@@ -891,17 +892,22 @@
           }
         }
 
-        // Pop up inspect notification toast
-        showToast(`✓ Link inspected: "${data.title}" ready for download!`, 'success');
-
-        // Show inspect notification banner
+        // Show single rich floating popup notification, then auto-dismiss cleanly
         const banner = document.getElementById('inspectNotificationBanner');
         if (banner) {
           const notifyTitle = document.getElementById('inspectNotifyTitle');
           const notifySub = document.getElementById('inspectNotifySub');
           if (notifyTitle) notifyTitle.textContent = data.title || 'Link Inspected';
           if (notifySub) notifySub.textContent = `${data.channel || 'YouTube'} · ${formatDuration(data.duration || 0)} · High definition streams detected and sized`;
-          banner.classList.remove('hidden');
+          if (window.showFloatingBanner) {
+            showFloatingBanner('inspectNotificationBanner', { durationMs: 4200, timerKey: '__inspectBannerTimer' });
+          } else {
+            banner.classList.remove('hidden');
+            if (window.__inspectBannerTimer) clearTimeout(window.__inspectBannerTimer);
+            window.__inspectBannerTimer = setTimeout(() => banner.classList.add('hidden'), 4200);
+          }
+        } else {
+          showToast(`✓ Link inspected: "${data.title}" ready for download!`, 'success');
         }
 
         if (window.playGlassPop) window.playGlassPop();
@@ -959,18 +965,27 @@
   }
 
   function selectQuality(q) {
-    selectedVideoQuality = q;
+    const norm = String(q || 'best').toLowerCase();
+    const canonical = /^\d+$/.test(norm) ? `${norm}p` : norm;
+    selectedVideoQuality = canonical;
     markCustomPreset();
     playGlassTick();
-    document.querySelectorAll('.quality-btn').forEach(b => {
-      const clsBase = b.classList.contains('hidden') ? ' hidden' : '';
-      b.className = 'quality-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0e0f16] text-[#8B8D98] hover:text-white border border-white/10' + clsBase;
-      const bq = b.getAttribute('data-q') || '';
-      if (bq.toLowerCase() === q.toLowerCase() || b.textContent.toLowerCase().includes(q.toLowerCase())) {
-        b.className = 'quality-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#ff5a1f]/20 text-white border border-[#ff5a1f]/50' + clsBase;
+    const sel = document.getElementById('videoQualitySelect');
+    if (sel) {
+      const match = Array.from(sel.options).find(o => o.value.toLowerCase() === canonical);
+      if (match) {
+        match.hidden = false;
+        match.disabled = false;
+        match.classList.remove('hidden');
+        sel.value = match.value;
       }
-    });
+    }
     updateCalculatedSize();
+  }
+
+  function handleAudioFormatChange(val) {
+    const [fmt, brStr] = String(val || 'mp3|320').split('|');
+    selectAudioFormat(fmt || 'mp3', parseInt(brStr || '0', 10) || 0);
   }
 
   function selectAudioFormat(fmt, bitrate) {
@@ -978,12 +993,13 @@
     selectedAudioBitrate = bitrate;
     markCustomPreset();
     playGlassTick();
-    document.querySelectorAll('.audio-btn').forEach(b => {
-      b.className = 'audio-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0e0f16] text-[#8B8D98] hover:text-white border border-white/10';
-      if (b.textContent.toLowerCase().includes(fmt.toLowerCase())) {
-        b.className = 'audio-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#ff5a1f]/20 text-white border border-[#ff5a1f]/50';
-      }
-    });
+    const sel = document.getElementById('audioFormatSelect');
+    if (sel) {
+      const exactVal = `${fmt}|${bitrate ?? 0}`;
+      const match = Array.from(sel.options).find(o => o.value === exactVal)
+        || Array.from(sel.options).find(o => o.value.startsWith(`${fmt}|`));
+      if (match) sel.value = match.value;
+    }
     updateCalculatedSize();
   }
 
@@ -1162,13 +1178,6 @@
 
   async function triggerDownload(type) {
     playGlassPop();
-
-    const consentEl = document.getElementById('downloaderConsentCheckbox');
-    if (consentEl && !consentEl.checked) {
-      showToast('Please confirm media ownership or reuse permission before downloading.', 'error');
-      consentEl.focus();
-      return;
-    }
 
     const reqUrl = targetUrl || document.getElementById('downloaderUrlInput')?.value?.trim();
     if (!reqUrl) {

@@ -21,10 +21,11 @@ logger = logging.getLogger(__name__)
 
 ip_inspect_timestamps = defaultdict(list)
 
-# In-Memory Bounded Cache: { canonical_url: (InspectResponse, timestamp) }
+# In-Memory Bounded Cache + Singleflight Coalescing: { canonical_url: (InspectResponse, timestamp) }
 METADATA_CACHE: OrderedDict[str, Tuple[InspectResponse, float]] = OrderedDict()
 CACHE_TTL_SECONDS = 600.0  # 10 minutes
 CACHE_MAX_ENTRIES = 500
+_INFLIGHT_INSPECTS: Dict[str, asyncio.Future] = {}
 
 @router.post(
     "/inspect",
@@ -54,15 +55,39 @@ async def inspect_endpoint(request: Request, body: InspectRequest):
             }
         )
 
-    # Check bounded cache first keyed by canonical URL when possible
-    is_ok_url, canonical_url, _ = validate_youtube_url(body.url)
-    cache_key = canonical_url if (is_ok_url and canonical_url) else body.url
+    # Fast-fail URL & SSRF validation before cache lookup or worker thread dispatch
+    is_ok_url, canonical_url, url_err = validate_youtube_url(body.url)
+    if not is_ok_url or not canonical_url:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=url_err.model_dump() if url_err else {"code": "invalid-url", "title": "Invalid URL", "explanation": "Unsupported URL.", "suggestedAction": "Use a valid YouTube link."}
+        )
+
+    cache_key = canonical_url
     cached = METADATA_CACHE.get(cache_key)
     if cached and (now - cached[1]) < CACHE_TTL_SECONDS:
         METADATA_CACHE.move_to_end(cache_key)
         return cached[0]
 
-    data, err = await asyncio.to_thread(inspect_video, body.url)
+    # Singleflight coalescing: share concurrent yt-dlp inspection for the same canonical video
+    inflight = _INFLIGHT_INSPECTS.get(cache_key)
+    if inflight is not None:
+        data, err = await asyncio.shield(inflight)
+    else:
+        loop = asyncio.get_running_loop()
+        inflight_fut = loop.create_future()
+        _INFLIGHT_INSPECTS[cache_key] = inflight_fut
+        try:
+            data, err = await asyncio.to_thread(inspect_video, canonical_url)
+            if not inflight_fut.done():
+                inflight_fut.set_result((data, err))
+        except Exception as exc:
+            if not inflight_fut.done():
+                inflight_fut.set_exception(exc)
+            raise
+        finally:
+            _INFLIGHT_INSPECTS.pop(cache_key, None)
+
     if err:
         status_code = status.HTTP_400_BAD_REQUEST
         if err.code == "rate-limited":
@@ -101,20 +126,19 @@ async def inspect_get_endpoint(request: Request, url: str):
 @router.get("/subtitles/download")
 async def download_subtitles_endpoint(request: Request, url: str, lang: str = "en", format: str = "srt"):
     client_ip = get_real_client_ip(request)
-    now = time.time()
-    cutoff = now - 60.0
-    timestamps = [t for t in ip_inspect_timestamps[client_ip] if t > cutoff]
-    if len(timestamps) >= settings.RATE_LIMIT_INSPECT_PER_MINUTE:
+    allowed, retry_after = check_sliding_rate_limit(
+        "subtitles", client_ip, 60.0, settings.RATE_LIMIT_INSPECT_PER_MINUTE, ip_inspect_timestamps
+    )
+    if not allowed:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            headers={"Retry-After": str(retry_after)},
             detail={
                 "code": "rate-limited",
                 "title": "Too Many Requests",
                 "explanation": "Subtitle download rate limit exceeded. Please wait a moment."
             }
         )
-    timestamps.append(now)
-    ip_inspect_timestamps[client_ip] = timestamps
 
     # Strict parameter sanitization
     if not re.match(r'^[a-zA-Z0-9_-]{2,10}$', lang):
@@ -162,19 +186,15 @@ async def audio_stream_endpoint(request: Request, url: str):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Missing url parameter")
 
     client_ip = get_real_client_ip(request)
-    now = time.time()
-    cutoff = now - 60.0
-    timestamps = [t for t in ip_inspect_timestamps[client_ip] if t > cutoff]
-    if len(timestamps) >= settings.RATE_LIMIT_INSPECT_PER_MINUTE:
-        ip_inspect_timestamps[client_ip] = timestamps
-        retry_after = int(60.0 - (now - timestamps[0]))
+    allowed, retry_after = check_sliding_rate_limit(
+        "audio_stream", client_ip, 60.0, settings.RATE_LIMIT_INSPECT_PER_MINUTE, ip_inspect_timestamps
+    )
+    if not allowed:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            headers={"Retry-After": str(max(1, retry_after))},
+            headers={"Retry-After": str(retry_after)},
             detail="Audio stream rate limit exceeded. Please wait a moment."
         )
-    timestamps.append(now)
-    ip_inspect_timestamps[client_ip] = timestamps
 
     is_valid, canonical_url, err = validate_youtube_url(url)
     if not is_valid:

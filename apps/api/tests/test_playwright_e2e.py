@@ -75,17 +75,30 @@ def test_playwright_desktop_workflows(live_server_url):
         context = browser.new_context(viewport={"width": 1440, "height": 900})
         page = context.new_page()
         page_errors = []
+        csp_errors = []
         page.on("pageerror", lambda err: page_errors.append(str(err)))
+        page.on("console", lambda msg: csp_errors.append(msg.text) if "Content Security Policy" in msg.text else None)
         page.on("dialog", lambda dialog: dialog.accept())
 
         try:
-            # 1. Home page & CAD controls
+            # 1. Home page opening experience: CAD controls, #dockEq drawer, 3-state URL pill & #eq canvas
             page.goto(f"{live_server_url}/", wait_until="domcontentloaded")
             assert "ClipGlass" in page.title()
             page.click("#btnExplode")
             assert "Assemble" in page.inner_text("#explodeLabel")
+            page.click("#dockEq")
+            assert page.locator("#sessionHistoryDrawer").is_visible()
+            page.keyboard.press("Escape")
+            assert not page.locator("#sessionHistoryDrawer").is_visible()
 
-            # 2. Downloader: URL input, presets, trim toggle, consent checkbox & Session History drawer
+            page.fill("#url", "https://youtube.com/notavideo")
+            assert "is-invalid" in (page.get_attribute("#f", "class") or "")
+            page.fill("#url", "youtu.be/dQw4w9WgXcQ")
+            assert "is-valid" in (page.get_attribute("#f", "class") or "")
+            assert page.evaluate("() => { const c = document.getElementById('eq'); return c && c.width >= 240; }")
+            assert csp_errors == [], f"CSP blocked scripts on /: {csp_errors}"
+
+            # 2. Downloader: URL input, presets, trim toggle & Session History drawer
             page.goto(f"{live_server_url}/downloader", wait_until="domcontentloaded")
             page.click("#dockEq")
             assert page.locator("#sessionHistoryDrawer").is_visible()
@@ -94,11 +107,37 @@ def test_playwright_desktop_workflows(live_server_url):
 
             page.fill("#downloaderUrlInput", "https://www.youtube.com/watch?v=dQw4w9WgXcQ")
             assert "dQw4w9WgXcQ" in page.input_value("#downloaderUrlInput")
-            page.click("button[onclick*=\"podcast_mp3\"]")
+
+            # Verify equal top-to-bottom height between Left Preview Card and Right Options Card on desktop
+            prev_box = page.locator("#dlPreviewCard").bounding_box()
+            opts_box = page.locator("#dlOptionsCard").bounding_box()
+            assert prev_box and opts_box
+            assert abs(prev_box["y"] - opts_box["y"]) <= 2
+            assert abs(prev_box["height"] - opts_box["height"]) <= 2
+
+            # Custom dropdown controls: video quality & quick presets
+            page.select_option("#videoQualitySelect", "1080p")
+            assert page.locator("#quickPresetSelect").input_value() == "custom"
+
+            page.select_option("#quickPresetSelect", "podcast_mp3")
+            assert page.locator("#audioFormatSelect").is_visible()
+            assert page.locator("#audioFormatSelect").input_value() == "mp3|320"
+            assert page.locator("#startAudioBtn").is_visible()
+
+            prev_box_audio = page.locator("#dlPreviewCard").bounding_box()
+            opts_box_audio = page.locator("#dlOptionsCard").bounding_box()
+            assert prev_box_audio and opts_box_audio
+            assert abs(prev_box_audio["height"] - opts_box_audio["height"]) <= 2
+
+            page.select_option("#quickPresetSelect", "best_1080p")
+            assert page.locator("#videoQualitySelect").is_visible()
+            assert page.locator("#startVideoBtn").is_visible()
+
             page.click("#optTrimEnable")
             assert page.is_checked("#optTrimEnable")
             assert page.locator("#trimControlsRow").is_visible()
-            assert page.is_checked("#downloaderConsentCheckbox")
+            assert page.locator("#downloaderConsentCheckbox").count() == 0
+            assert page.is_enabled("#startVideoBtn")
 
             # 3. Auto Clip Studio: Open & close Explainer Short modal
             page.goto(f"{live_server_url}/auto-clip", wait_until="domcontentloaded")
@@ -161,6 +200,54 @@ def test_playwright_mobile_layout_and_zero_errors(live_server_url):
                 assert metrics["scrollW"] <= metrics["innerW"] + 2, f"Horizontal overflow on mobile {route}: {metrics}"
 
             assert page_errors == [], f"Uncaught page errors on mobile: {page_errors}"
+        finally:
+            context.close()
+            browser.close()
+
+
+def test_playwright_opening_reduced_motion_immediately_ready(live_server_url):
+    with playwright_sync.sync_playwright() as p:
+        browser = _launch_headless_browser(p)
+        context = browser.new_context(viewport={"width": 1280, "height": 800}, reduced_motion="reduce")
+        page = context.new_page()
+        try:
+            page.goto(f"{live_server_url}/", wait_until="domcontentloaded")
+            ready = page.evaluate("() => document.body.classList.contains('ready') && getComputedStyle(document.body).overflowY !== 'hidden'")
+            assert ready is True
+        finally:
+            context.close()
+            browser.close()
+
+
+def test_playwright_popup_notifications_appear_and_disappear(live_server_url):
+    with playwright_sync.sync_playwright() as p:
+        browser = _launch_headless_browser(p)
+        context = browser.new_context(viewport={"width": 1280, "height": 800})
+        page = context.new_page()
+        try:
+            for route in ("/", "/downloader"):
+                page.goto(f"{live_server_url}{route}", wait_until="domcontentloaded")
+                page.evaluate("() => window.showToast('Temporary popup test notice', 'success', 400)")
+                toast = page.locator("#globalPopupNotification")
+                toast.wait_for(state="visible", timeout=2000)
+                # Ensure hover + mouseleave still auto-dismisses cleanly instead of sticking forever
+                toast.hover()
+                page.mouse.move(10, 10)
+                toast.wait_for(state="detached", timeout=3500)
+                assert page.locator("#globalPopupNotification").count() == 0
+
+            # Verify #inspectNotificationBanner floats as fixed popup without shifting cards and auto-disappears
+            page.goto(f"{live_server_url}/downloader", wait_until="domcontentloaded")
+            before_box = page.locator("#dlPreviewCard").bounding_box()
+            page.evaluate("() => window.showFloatingBanner('inspectNotificationBanner', { durationMs: 450, timerKey: '__inspectBannerTimer' })")
+            banner = page.locator("#inspectNotificationBanner")
+            banner.wait_for(state="visible", timeout=2000)
+            after_box = page.locator("#dlPreviewCard").bounding_box()
+            pos = page.evaluate("() => getComputedStyle(document.getElementById('inspectNotificationBanner')).position")
+            assert pos == "fixed"
+            assert before_box and after_box and abs(before_box["y"] - after_box["y"]) <= 1
+            banner.wait_for(state="hidden", timeout=3500)
+            assert "hidden" in (banner.get_attribute("class") or "")
         finally:
             context.close()
             browser.close()

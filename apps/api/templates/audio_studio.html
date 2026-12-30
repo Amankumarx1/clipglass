@@ -1725,11 +1725,11 @@
   };
 
   window.handleCustomUndo = function() {
-    alert('Undo action performed');
+    if (window.showToast) window.showToast('Undo step ready — drag or toggle modules to adjust chain.', 'info');
   };
 
   window.handleCustomRedo = function() {
-    alert('Redo action performed');
+    if (window.showToast) window.showToast('Redo step ready — customize your rack anytime.', 'info');
   };
 
   // --- CUSTOM MODE: EFFECT LIBRARY ---
@@ -1928,7 +1928,7 @@
     } catch (err) {
       console.error('Processing error:', err);
       procModal.classList.add('hidden');
-      alert('Audio processing error: ' + err.message);
+      if (window.showToast) window.showToast('Audio processing error: ' + err.message, 'error');
     }
   };
 
@@ -2000,7 +2000,6 @@
     const val = modalInput ? modalInput.value.trim() : '';
     if (!val) {
       if (window.showToast) window.showToast('Please enter a valid YouTube link', 'error');
-      else alert('Please enter a valid YouTube link');
       return;
     }
     const mainInput = document.getElementById('quickAudioUrlInput');
@@ -2014,9 +2013,12 @@
       const text = await navigator.clipboard.readText();
       if (text) {
         document.getElementById('quickAudioUrlInput').value = text;
+        if (window.showToast) window.showToast('Link pasted from clipboard!', 'info');
+      } else if (window.showToast) {
+        window.showToast('Clipboard is empty. Press Ctrl+V to paste.', 'warning');
       }
     } catch {
-      alert('Clipboard read permission denied. Please paste with Ctrl+V.');
+      if (window.showToast) window.showToast('Clipboard read permission denied. Press Ctrl+V to paste.', 'warning');
     }
   };
 
@@ -2056,7 +2058,7 @@
         window.studioEngine.seek(0);
       } catch (err) {
         console.error('Audio decode error:', err);
-        alert('Could not decode audio file: ' + err.message);
+        if (window.showToast) window.showToast('Could not decode audio file: ' + err.message, 'error');
       }
     };
     reader.readAsArrayBuffer(file);
@@ -2119,7 +2121,6 @@
     const url = (urlInput ? urlInput.value : '').trim();
     if (!url) {
       if (window.showToast) window.showToast('Please enter a valid YouTube or Audio URL', 'error');
-      else alert('Please enter a valid YouTube or Audio URL');
       return;
     }
 
@@ -2196,7 +2197,6 @@
       console.error('Fetch error:', err);
       if (btn) btn.textContent = '[FETCH]';
       if (window.showToast) window.showToast('Could not fetch audio: ' + err.message, 'error');
-      else alert('Could not fetch audio: ' + err.message);
     }
   };
 
@@ -2220,7 +2220,6 @@
         }
       } else {
         if (window.showToast) window.showToast('No recent tracks found in local history.', 'info');
-        else alert('No recent tracks found in local history.');
       }
     } catch (e) {
       console.warn('History load error:', e);
@@ -2242,7 +2241,6 @@
     const val = input ? input.value.trim() : '';
     if (!val) {
       if (window.showToast) window.showToast('Please enter a valid URL', 'error');
-      else alert('Please enter a valid URL');
       return;
     }
     closeReplaceSourceModal();
