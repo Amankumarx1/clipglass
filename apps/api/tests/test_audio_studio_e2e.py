@@ -27,11 +27,15 @@ def test_studio_page_routes():
         assert "Intensity" in res.text
 
 def test_studio_inspect_real_youtube_url():
-    # Inspect the user-provided YouTube URL
+    # Inspect the user-provided YouTube URL (skip gracefully when CI/datacenter IPs hit YouTube anti-bot or rate limits)
+    from routers import inspect as inspect_router
+    inspect_router.ip_inspect_timestamps.clear()
     encoded_url = urllib.parse.quote(YOUTUBE_TEST_URL)
     res = client.get(f"/api/inspect?url={encoded_url}")
-    if res.status_code == 400 and ("bot" in res.text.lower() or "sign in" in res.text.lower()):
-        pytest.skip("YouTube anti-bot challenge encountered on live test URL")
+    if res.status_code in (400, 403, 429, 500, 502, 503):
+        lower = res.text.lower()
+        if any(k in lower for k in ("bot", "sign in", "rate-limit", "too many", "unavailable", "upstream", "cookies", "challenge")):
+            pytest.skip(f"YouTube anti-bot / rate-limit encountered on live inspect test ({res.status_code})")
     assert res.status_code == 200
     data = res.json()
     assert data["title"] is not None
@@ -42,6 +46,8 @@ def test_studio_inspect_real_youtube_url():
     assert "availableHeights" in data
 
 def test_studio_audio_job_creation_and_file():
+    from routers import jobs as jobs_router
+    jobs_router.ip_job_timestamps.clear()
     # Create audio job for this stream
     job_payload = {
         "url": YOUTUBE_TEST_URL,

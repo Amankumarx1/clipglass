@@ -1150,7 +1150,7 @@ input:checked + .slider:before {
   left: 50%;
   transform: translate(-50%, -26px) scale(0.92);
   opacity: 0;
-  z-index: 9999;
+  z-index: 10050;
   max-width: 520px;
   width: min(92vw, 520px);
   padding: 14px 18px 16px;
@@ -1167,11 +1167,13 @@ input:checked + .slider:before {
   color: #ffffff;
   overflow: hidden;
   user-select: none;
+  pointer-events: none;
   transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.28s ease;
 }
 .cg-popup-toast.is-visible {
   transform: translate(-50%, 0) scale(1);
   opacity: 1;
+  pointer-events: auto;
 }
 .cg-popup-toast.is-leaving {
   transform: translate(-50%, -26px) scale(0.92);
@@ -1307,14 +1309,16 @@ input:checked + .slider:before {
   left: 50%;
   transform: translate(-50%, -26px) scale(0.92);
   opacity: 0;
-  z-index: 9998;
+  z-index: 10040;
   width: min(92vw, 540px);
   overflow: hidden;
+  pointer-events: none;
   transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.28s ease;
 }
 .cg-floating-popup.is-visible {
   transform: translate(-50%, 0) scale(1);
   opacity: 1;
+  pointer-events: auto;
 }
 .cg-floating-popup.is-leaving {
   transform: translate(-50%, -26px) scale(0.92);
@@ -1414,6 +1418,10 @@ input:checked + .slider:before {
 :root[data-theme="light"] .dock-theme-btn:hover {
   background: rgba(var(--accent-rgb), 0.14);
   border-color: rgba(var(--accent-rgb), 0.5);
+}
+:root[data-theme="light"] .cg-pad-surface,
+:root[data-theme="light"] #colorHueBar {
+  border-color: rgba(15, 23, 42, 0.18) !important;
 }
 :root[data-theme="light"] .glass,
 :root[data-theme="light"] .glass-surface,

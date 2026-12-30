@@ -18,16 +18,33 @@
         document.documentElement.classList.add(resolved);
         var savedAccent = localStorage.getItem('clipglass_accent') || 'orange';
         document.documentElement.setAttribute('data-accent', savedAccent);
+        if (savedAccent === 'custom') {
+          var sHex = localStorage.getItem('clipglass_accent_hex');
+          var sHex2 = localStorage.getItem('clipglass_accent_hex2') || sHex;
+          var sRgb = localStorage.getItem('clipglass_accent_rgb');
+          var sRgb2 = localStorage.getItem('clipglass_accent_rgb2') || sRgb;
+          if (sHex && /^#[0-9A-Fa-f]{6}$/.test(sHex)) {
+            var st = document.documentElement.style;
+            st.setProperty('--accent', sHex);
+            st.setProperty('--accent-2', sHex2);
+            if (sRgb) st.setProperty('--accent-rgb', sRgb);
+            if (sRgb2) st.setProperty('--accent2-rgb', sRgb2);
+            st.setProperty('--brand', sHex);
+            st.setProperty('--studio', sHex);
+            st.setProperty('--orange', sHex);
+            st.setProperty('--grad-primary', 'linear-gradient(135deg, ' + sHex + ' 0%, ' + sHex2 + ' 100%)');
+          }
+        }
       } catch (e) {}
     })();
   </script>
   <!-- Precompiled Static Tailwind CSS (Zero runtime JIT JS delay) -->
-  <link rel="stylesheet" href="/static/css/tailwind.min.css?v=20261231b">
+  <link rel="stylesheet" href="/static/css/tailwind.min.css?v=20261231c">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,300;0,400;0,500;0,600;0,700;1,700&family=Space+Grotesk:wght@500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
   <noscript><link href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,300;0,400;0,500;0,600;0,700;1,700&family=Space+Grotesk:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
-  <link rel="stylesheet" href="/static/css/liquid-glass.css?v=20261231b">
+  <link rel="stylesheet" href="/static/css/liquid-glass.css?v=20261231c">
   <script>
     window.playGlassTick = window.playGlassTick || function() {};
     window.playGlassPop = window.playGlassPop || function() {};
@@ -179,8 +196,8 @@
     </div>
   </div>
 
-  <script src="/static/js/navbar.js?v=20261231b"></script>
-  <script src="/static/js/app.js?v=20261231b"></script>
+  <script src="/static/js/navbar.js?v=20261231c"></script>
+  <script src="/static/js/app.js?v=20261231c"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

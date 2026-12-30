@@ -201,7 +201,7 @@ def test_static_css_and_js():
     assert css_res.status_code == 200
     assert ".glass" in css_res.text
 
-    tw_res = client.get("/static/css/tailwind.min.css?v=20261231b")
+    tw_res = client.get("/static/css/tailwind.min.css?v=20261231c")
     assert tw_res.status_code == 200
     assert "immutable" in tw_res.headers.get("cache-control", "")
 
@@ -212,6 +212,11 @@ def test_static_css_and_js():
     settings_res = client.get("/settings")
     assert "cdn.tailwindcss.com" not in settings_res.text
     assert "tailwind.min.css" in settings_res.text
+    assert "accentColorPad" in settings_res.text
+    assert "colorPadArea" in settings_res.text
+    assert "accentHueRange" in settings_res.text
+    assert "accentHexInput" in settings_res.text
+    assert "accentNativeColorPicker" in settings_res.text
     assert "s-maxage=" in settings_res.headers.get("cache-control", "")
 
     js_res = client.get("/static/js/navbar.js")

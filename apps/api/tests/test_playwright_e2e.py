@@ -53,10 +53,19 @@ def live_server_url():
 
 def _launch_headless_browser(pw):
     # Prefer Playwright bundled Chromium (e.g. GitHub Actions CI), then local Windows Edge/Chrome
+    is_linux = os.name != "nt"
+    launch_arg_sets = (
+        [["--no-sandbox", "--disable-dev-shm-usage", "--enable-webgl", "--use-gl=angle", "--use-angle=swiftshader"], ["--no-sandbox", "--disable-dev-shm-usage"]]
+        if is_linux else [[]]
+    )
     try:
         exec_path = pw.chromium.executable_path
         if exec_path and os.path.exists(exec_path):
-            return pw.chromium.launch(headless=True)
+            for args in launch_arg_sets:
+                try:
+                    return pw.chromium.launch(headless=True, args=args) if args else pw.chromium.launch(headless=True)
+                except Exception:
+                    continue
     except Exception:
         pass
 
@@ -84,6 +93,8 @@ def test_playwright_desktop_workflows(live_server_url):
             # 1. Home page opening experience: CAD controls, #dockEq drawer, 3-state URL pill & #eq canvas
             page.goto(f"{live_server_url}/", wait_until="domcontentloaded")
             assert "ClipGlass" in page.title()
+            page.evaluate("() => { if (window.skipIntro) window.skipIntro(); }")
+            page.wait_for_function("() => document.body.classList.contains('ready')", timeout=4000)
             page.click("#btnExplode")
             assert "Assemble" in page.inner_text("#explodeLabel")
             page.click("#dockEq")
@@ -270,6 +281,25 @@ def test_playwright_settings_responsive_theme_and_accent(live_server_url):
                 assert metrics["h1Color"] == "rgb(15, 23, 42)", f"Light heading contrast broken: {metrics}"
                 assert metrics["swatchText"] == "rgb(255, 255, 255)", f"Swatch checkmark color broken: {metrics}"
 
+                # Verify custom Color Pad interaction (Hex input + 2D pad click + persistence across reload & routes)
+                page_m.fill("#accentHexInput", "#14B8A6")
+                page_m.dispatch_event("#accentHexInput", "change")
+                assert page_m.get_attribute("html", "data-accent") == "custom"
+                custom_var = page_m.evaluate("() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toLowerCase()")
+                assert custom_var == "#14b8a6"
+                assert "#14B8A6" in page_m.inner_text("#accentBadgeText")
+
+                pad_box = page_m.locator("#colorPadArea").bounding_box()
+                assert pad_box and pad_box["width"] > 100 and pad_box["height"] > 80
+                page_m.mouse.click(pad_box["x"] + pad_box["width"] * 0.72, pad_box["y"] + pad_box["height"] * 0.25)
+                pad_hex = page_m.input_value("#accentHexInput")
+                assert pad_hex.startswith("#") and len(pad_hex) == 7 and pad_hex != "#14B8A6"
+
+                page_m.reload(wait_until="load")
+                assert page_m.get_attribute("html", "data-accent") == "custom"
+                reloaded_accent = page_m.evaluate("() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toUpperCase()")
+                assert reloaded_accent == pad_hex
+
                 page_m.click("#themeBtn-system")
                 assert page_m.get_attribute("#themeBtn-system", "aria-pressed") == "true"
                 ctx_m.close()
@@ -335,26 +365,30 @@ def test_playwright_popup_notifications_appear_and_disappear(live_server_url):
         try:
             for route in ("/", "/downloader"):
                 page.goto(f"{live_server_url}{route}", wait_until="domcontentloaded")
-                page.evaluate("() => window.showToast('Temporary popup test notice', 'success', 400)")
+                if route == "/":
+                    page.evaluate("() => { if (window.skipIntro) window.skipIntro(); }")
+                page.evaluate("() => window.showToast('Temporary popup test notice', 'success', 1400)")
                 toast = page.locator("#globalPopupNotification")
-                toast.wait_for(state="visible", timeout=2000)
-                # Ensure hover + mouseleave still auto-dismisses cleanly instead of sticking forever
+                toast.wait_for(state="visible", timeout=3000)
+                page.wait_for_timeout(320)
+                # Ensure hover + mouseleave pauses cleanly and then auto-dismisses instead of sticking forever
                 toast.hover()
+                assert toast.is_visible()
                 page.mouse.move(10, 10)
-                toast.wait_for(state="detached", timeout=3500)
+                toast.wait_for(state="detached", timeout=4000)
                 assert page.locator("#globalPopupNotification").count() == 0
 
             # Verify #inspectNotificationBanner floats as fixed popup without shifting cards and auto-disappears
             page.goto(f"{live_server_url}/downloader", wait_until="domcontentloaded")
             before_box = page.locator("#dlPreviewCard").bounding_box()
-            page.evaluate("() => window.showFloatingBanner('inspectNotificationBanner', { durationMs: 450, timerKey: '__inspectBannerTimer' })")
+            page.evaluate("() => window.showFloatingBanner('inspectNotificationBanner', { durationMs: 900, timerKey: '__inspectBannerTimer' })")
             banner = page.locator("#inspectNotificationBanner")
-            banner.wait_for(state="visible", timeout=2000)
+            banner.wait_for(state="visible", timeout=3000)
             after_box = page.locator("#dlPreviewCard").bounding_box()
             pos = page.evaluate("() => getComputedStyle(document.getElementById('inspectNotificationBanner')).position")
             assert pos == "fixed"
             assert before_box and after_box and abs(before_box["y"] - after_box["y"]) <= 1
-            banner.wait_for(state="hidden", timeout=3500)
+            banner.wait_for(state="hidden", timeout=4000)
             assert "hidden" in (banner.get_attribute("class") or "")
         finally:
             context.close()

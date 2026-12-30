@@ -1,7 +1,78 @@
 // ClipGlass Liquid Navigation & Sensory Engine
 (function() {
   const VALID_THEMES = ['dark', 'light', 'system'];
-  const VALID_ACCENTS = ['orange', 'amber', 'blue', 'purple', 'violet', 'cyan', 'sky', 'pink', 'crimson', 'green', 'emerald'];
+  const PRESET_ACCENTS = {
+    orange:  { canonical: 'orange', hex: '#FF5A1F', hex2: '#F51F36', label: 'Solar Orange' },
+    amber:   { canonical: 'orange', hex: '#FF5A1F', hex2: '#F51F36', label: 'Solar Orange' },
+    blue:    { canonical: 'blue',   hex: '#2165F7', hex2: '#8655FF', label: 'Royal Blue' },
+    purple:  { canonical: 'purple', hex: '#8655FF', hex2: '#C23BE0', label: 'Cyber Purple' },
+    violet:  { canonical: 'purple', hex: '#8655FF', hex2: '#C23BE0', label: 'Cyber Purple' },
+    cyan:    { canonical: 'cyan',   hex: '#06B6D4', hex2: '#2165F7', label: 'Neon Cyan' },
+    sky:     { canonical: 'cyan',   hex: '#06B6D4', hex2: '#2165F7', label: 'Neon Cyan' },
+    pink:    { canonical: 'pink',   hex: '#FF2E74', hex2: '#C23BE0', label: 'Electric Pink' },
+    crimson: { canonical: 'pink',   hex: '#FF2E74', hex2: '#C23BE0', label: 'Electric Pink' },
+    green:   { canonical: 'green',  hex: '#10B981', hex2: '#06B6D4', label: 'Emerald Green' },
+    emerald: { canonical: 'green',  hex: '#10B981', hex2: '#06B6D4', label: 'Emerald Green' },
+  };
+
+  function normalizeHex(raw) {
+    if (!raw || typeof raw !== 'string') return null;
+    let clean = raw.trim().replace(/^#/, '');
+    if (/^[0-9a-fA-F]{3}$/.test(clean)) {
+      clean = clean.split('').map(ch => ch + ch).join('');
+    }
+    if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
+    return `#${clean.toUpperCase()}`;
+  }
+
+  function hexToRgb(hex) {
+    const norm = normalizeHex(hex) || '#FF5A1F';
+    const num = parseInt(norm.slice(1), 16);
+    return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+  }
+
+  function rgbToHsv(r, g, b) {
+    const rn = r / 255, gn = g / 255, bn = b / 255;
+    const max = Math.max(rn, gn, bn), min = Math.min(rn, gn, bn);
+    const d = max - min;
+    let h = 0;
+    if (d !== 0) {
+      if (max === rn) h = ((gn - bn) / d) % 6;
+      else if (max === gn) h = (bn - rn) / d + 2;
+      else h = (rn - gn) / d + 4;
+      h = Math.round(h * 60);
+      if (h < 0) h += 360;
+    }
+    const s = max === 0 ? 0 : d / max;
+    const v = max;
+    return { h, s: s * 100, v: v * 100 };
+  }
+
+  function hsvToHex(h, s, v) {
+    const hh = ((Number(h) % 360) + 360) % 360;
+    const ss = Math.max(0, Math.min(100, Number(s))) / 100;
+    const vv = Math.max(0, Math.min(100, Number(v))) / 100;
+    const c = vv * ss;
+    const x = c * (1 - Math.abs(((hh / 60) % 2) - 1));
+    const m = vv - c;
+    let r = 0, g = 0, b = 0;
+    if (hh < 60) { r = c; g = x; }
+    else if (hh < 120) { r = x; g = c; }
+    else if (hh < 180) { g = c; b = x; }
+    else if (hh < 240) { g = x; b = c; }
+    else if (hh < 300) { r = x; b = c; }
+    else { r = c; b = x; }
+    const toHex = n => Math.round((n + m) * 255).toString(16).padStart(2, '0').toUpperCase();
+    return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+  }
+
+  function deriveSecondaryHex(hex) {
+    const { r, g, b } = hexToRgb(hex);
+    const { h, s, v } = rgbToHsv(r, g, b);
+    return hsvToHex((h + 24) % 360, Math.min(100, Math.max(35, s)), Math.max(60, Math.min(98, v)));
+  }
+
+  window.ClipGlassColorTools = { PRESET_ACCENTS, normalizeHex, hexToRgb, rgbToHsv, hsvToHex, deriveSecondaryHex };
 
   function resolveTheme(pref) {
     if (pref === 'system') {
@@ -36,18 +107,65 @@
     return resolved;
   }
 
+  const ACCENT_VAR_PROPS = ['--accent', '--accent-2', '--accent-rgb', '--accent2-rgb', '--brand', '--studio', '--orange', '--grad-primary'];
+
   function applyClipGlassAccent(accent, persist = true) {
-    const cleanAccent = VALID_ACCENTS.includes(accent) ? accent : 'orange';
-    document.documentElement.setAttribute('data-accent', cleanAccent);
+    const root = document.documentElement;
+    let attrVal = 'orange';
+    let hex = PRESET_ACCENTS.orange.hex;
+    let hex2 = PRESET_ACCENTS.orange.hex2;
+
+    const maybeHex = normalizeHex(accent);
+    if (maybeHex) {
+      attrVal = 'custom';
+      hex = maybeHex;
+      hex2 = deriveSecondaryHex(hex);
+    } else if (accent === 'custom') {
+      let storedHex = null;
+      try { storedHex = normalizeHex(localStorage.getItem('clipglass_accent_hex')); } catch {}
+      attrVal = 'custom';
+      hex = storedHex || PRESET_ACCENTS.orange.hex;
+      hex2 = deriveSecondaryHex(hex);
+    } else {
+      const preset = PRESET_ACCENTS[accent] || PRESET_ACCENTS.orange;
+      attrVal = preset.canonical;
+      hex = preset.hex;
+      hex2 = preset.hex2;
+    }
+
+    root.setAttribute('data-accent', attrVal);
+    const rgb1 = hexToRgb(hex);
+    const rgb2 = hexToRgb(hex2);
+    const rgb1Str = `${rgb1.r}, ${rgb1.g}, ${rgb1.b}`;
+    const rgb2Str = `${rgb2.r}, ${rgb2.g}, ${rgb2.b}`;
+
+    if (attrVal === 'custom') {
+      root.style.setProperty('--accent', hex);
+      root.style.setProperty('--accent-2', hex2);
+      root.style.setProperty('--accent-rgb', rgb1Str);
+      root.style.setProperty('--accent2-rgb', rgb2Str);
+      root.style.setProperty('--brand', hex);
+      root.style.setProperty('--studio', hex);
+      root.style.setProperty('--orange', hex);
+      root.style.setProperty('--grad-primary', `linear-gradient(135deg, ${hex} 0%, ${hex2} 100%)`);
+    } else {
+      ACCENT_VAR_PROPS.forEach(prop => root.style.removeProperty(prop));
+    }
+
     if (persist) {
       try {
-        localStorage.setItem('clipglass_accent', cleanAccent);
+        localStorage.setItem('clipglass_accent', attrVal);
+        localStorage.setItem('clipglass_accent_hex', hex);
+        localStorage.setItem('clipglass_accent_hex2', hex2);
+        localStorage.setItem('clipglass_accent_rgb', rgb1Str);
+        localStorage.setItem('clipglass_accent_rgb2', rgb2Str);
       } catch {}
     }
+
     try {
-      window.dispatchEvent(new CustomEvent('clipglass:accentchange', { detail: { accent: cleanAccent } }));
+      window.dispatchEvent(new CustomEvent('clipglass:accentchange', { detail: { accent: attrVal, hex, hex2 } }));
     } catch {}
-    return cleanAccent;
+    return attrVal === 'custom' ? hex : attrVal;
   }
 
   function toggleClipGlassTheme() {

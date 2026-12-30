@@ -18,10 +18,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install system dependencies (FFmpeg & caption fonts)
+      - name: Install system dependencies (FFmpeg, Node.js, WebGL & caption fonts)
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg fonts-liberation fonts-dejavu-core fonts-noto-color-emoji
+          sudo apt-get install -y --no-install-recommends ffmpeg nodejs libgl1 libglib2.0-0 fonts-liberation fonts-dejavu-core fonts-noto-color-emoji
 
       - name: Set up Python 3.13
         uses: actions/setup-python@v5
@@ -38,6 +38,8 @@ jobs:
           playwright install chromium --with-deps
 
       - name: Run full pytest suite
+        env:
+          CI: "true"
         run: |
           pytest tests -v --tb=short
 

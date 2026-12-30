@@ -18,6 +18,23 @@
         document.documentElement.classList.add(resolved);
         var savedAccent = localStorage.getItem('clipglass_accent') || 'orange';
         document.documentElement.setAttribute('data-accent', savedAccent);
+        if (savedAccent === 'custom') {
+          var sHex = localStorage.getItem('clipglass_accent_hex');
+          var sHex2 = localStorage.getItem('clipglass_accent_hex2') || sHex;
+          var sRgb = localStorage.getItem('clipglass_accent_rgb');
+          var sRgb2 = localStorage.getItem('clipglass_accent_rgb2') || sRgb;
+          if (sHex && /^#[0-9A-Fa-f]{6}$/.test(sHex)) {
+            var st = document.documentElement.style;
+            st.setProperty('--accent', sHex);
+            st.setProperty('--accent-2', sHex2);
+            if (sRgb) st.setProperty('--accent-rgb', sRgb);
+            if (sRgb2) st.setProperty('--accent2-rgb', sRgb2);
+            st.setProperty('--brand', sHex);
+            st.setProperty('--studio', sHex);
+            st.setProperty('--orange', sHex);
+            st.setProperty('--grad-primary', 'linear-gradient(135deg, ' + sHex + ' 0%, ' + sHex2 + ' 100%)');
+          }
+        }
       } catch (e) {}
     })();
   </script>
@@ -34,7 +51,7 @@
     href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,300;0,400;0,500;0,600;0,700;1,700&family=Space+Grotesk:wght@500;600;700;800&display=swap"
     onload="this.onload=null;this.rel='stylesheet'">
   <noscript><link href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,300;0,400;0,500;0,600;0,700;1,700&family=Space+Grotesk:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
-  <link rel="stylesheet" href="/static/css/liquid-glass.css?v=20261231b">
+  <link rel="stylesheet" href="/static/css/liquid-glass.css?v=20261231c">
   <script>
     window.playGlassTick = window.playGlassTick || function() {};
     window.playGlassPop = window.playGlassPop || function() {};
@@ -2055,6 +2072,74 @@
 
   <script>
     function initThreeHero() {
+      const btnExp = $('#btnExplode'), btnRe = $('#btnReassemble'), btnAud = $('#btnAudio');
+      const cadState = window.__cgCadState = window.__cgCadState || {
+        isExploded: false,
+        soundEnabled: false,
+        audioCtx: null,
+        resetTimeline: null,
+      };
+      function initAudio() {
+        if (!cadState.audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) cadState.audioCtx = new AC();
+        }
+      }
+      function playHaptic(type) {
+        if (!cadState.soundEnabled) return;
+        initAudio();
+        const audioCtx = cadState.audioCtx;
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        if (type === 'click' || type === 'dock') {
+          const osc = audioCtx.createOscillator(), g = audioCtx.createGain(); osc.type = 'triangle'; osc.frequency.setValueAtTime(1400, now); osc.frequency.exponentialRampToValueAtTime(320, now + .04);
+          g.gain.setValueAtTime(.12, now); g.gain.exponentialRampToValueAtTime(.001, now + .04); osc.connect(g); g.connect(audioCtx.destination); osc.start(now); osc.stop(now + .045);
+        } else if (type === 'squish') {
+          const osc = audioCtx.createOscillator(), g = audioCtx.createGain(); osc.type = 'sine'; osc.frequency.setValueAtTime(180, now); osc.frequency.exponentialRampToValueAtTime(60, now + .09);
+          g.gain.setValueAtTime(.15, now); g.gain.exponentialRampToValueAtTime(.001, now + .09); osc.connect(g); g.connect(audioCtx.destination); osc.start(now); osc.stop(now + .1);
+        } else if (type === 'chime' || type === 'lock') {
+          [659.25, 987.77, 1318.5].forEach((freq, idx) => {
+            const osc = audioCtx.createOscillator(), g = audioCtx.createGain(); osc.type = 'sine'; osc.frequency.setValueAtTime(freq, now + idx * .02);
+            g.gain.setValueAtTime(.06, now + idx * .02); g.gain.exponentialRampToValueAtTime(.0005, now + .8); osc.connect(g); g.connect(audioCtx.destination); osc.start(now + idx * .02); osc.stop(now + .85);
+          });
+        } else if (type === 'explode') {
+          const osc = audioCtx.createOscillator(), g = audioCtx.createGain(); osc.type = 'sine'; osc.frequency.setValueAtTime(90, now); osc.frequency.exponentialRampToValueAtTime(260, now + .15);
+          g.gain.setValueAtTime(.1, now); g.gain.exponentialRampToValueAtTime(.001, now + .15); osc.connect(g); g.connect(audioCtx.destination); osc.start(now); osc.stop(now + .16);
+        }
+      }
+      if (btnExp) {
+        btnExp.onclick = () => {
+          cadState.isExploded = !cadState.isExploded;
+          btnExp.classList.toggle('active', cadState.isExploded);
+          const lbl = $('#explodeLabel');
+          if (lbl) lbl.textContent = cadState.isExploded ? 'Assemble' : 'Exploded View';
+          playHaptic(cadState.isExploded ? 'explode' : 'dock');
+        };
+      }
+      if (btnRe) {
+        btnRe.onclick = () => {
+          if (cadState.isExploded) {
+            cadState.isExploded = false;
+            if (btnExp) btnExp.classList.remove('active');
+            const lbl = $('#explodeLabel');
+            if (lbl) lbl.textContent = 'Exploded View';
+            playHaptic('dock');
+          } else {
+            if (typeof cadState.resetTimeline === 'function') cadState.resetTimeline();
+            playHaptic('dock');
+          }
+        };
+      }
+      if (btnAud) {
+        btnAud.onclick = () => {
+          initAudio();
+          cadState.soundEnabled = !cadState.soundEnabled;
+          btnAud.classList.toggle('active', cadState.soundEnabled);
+          const lbl = $('#soundLabel');
+          if (lbl) lbl.textContent = cadState.soundEnabled ? 'Sound ON' : 'Sound FX';
+          if (cadState.soundEnabled) playHaptic('chime');
+        };
+      }
     try {
       const cv = $('#gl');
       if (!cv || !window.THREE) { throw new Error('Canvas or Three.js missing') }
@@ -2265,50 +2350,8 @@
       // Ambient orange background light sweep
       const sweep = new THREE.PointLight(0xff5a1f, 0, 16); sweep.position.set(-6, 2, -1); S.add(sweep);
 
-      // Web Audio API Procedural Sound Design
-      let audioCtx = null, soundEnabled = false;
-      function initAudio() { if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC() } }
-      function playHaptic(type) {
-        if (!soundEnabled) return; initAudio(); if (!audioCtx) return; const now = audioCtx.currentTime;
-        if (type === 'click' || type === 'dock') {
-          const osc = audioCtx.createOscillator(), g = audioCtx.createGain(); osc.type = 'triangle'; osc.frequency.setValueAtTime(1400, now); osc.frequency.exponentialRampToValueAtTime(320, now + .04);
-          g.gain.setValueAtTime(.12, now); g.gain.exponentialRampToValueAtTime(.001, now + .04); osc.connect(g); g.connect(audioCtx.destination); osc.start(now); osc.stop(now + .045);
-        } else if (type === 'squish') {
-          const osc = audioCtx.createOscillator(), g = audioCtx.createGain(); osc.type = 'sine'; osc.frequency.setValueAtTime(180, now); osc.frequency.exponentialRampToValueAtTime(60, now + .09);
-          g.gain.setValueAtTime(.15, now); g.gain.exponentialRampToValueAtTime(.001, now + .09); osc.connect(g); g.connect(audioCtx.destination); osc.start(now); osc.stop(now + .1);
-        } else if (type === 'chime' || type === 'lock') {
-          [659.25, 987.77, 1318.5].forEach((freq, idx) => {
-            const osc = audioCtx.createOscillator(), g = audioCtx.createGain(); osc.type = 'sine'; osc.frequency.setValueAtTime(freq, now + idx * .02);
-            g.gain.setValueAtTime(.06, now + idx * .02); g.gain.exponentialRampToValueAtTime(.0005, now + .8); osc.connect(g); g.connect(audioCtx.destination); osc.start(now + idx * .02); osc.stop(now + .85)
-          });
-        } else if (type === 'explode') {
-          const osc = audioCtx.createOscillator(), g = audioCtx.createGain(); osc.type = 'sine'; osc.frequency.setValueAtTime(90, now); osc.frequency.exponentialRampToValueAtTime(260, now + .15);
-          g.gain.setValueAtTime(.1, now); g.gain.exponentialRampToValueAtTime(.001, now + .15); osc.connect(g); g.connect(audioCtx.destination); osc.start(now); osc.stop(now + .16);
-        }
-      }
-
-      // Exploded View & CAD controls
-      let isExploded = false, explodeAmt = 0;
-      const btnExp = $('#btnExplode'), btnRe = $('#btnReassemble'), btnAud = $('#btnAudio');
-      if (btnExp) btnExp.onclick = () => { isExploded = !isExploded; btnExp.classList.toggle('active', isExploded); $('#explodeLabel').textContent = isExploded ? 'Assemble' : 'Exploded View'; playHaptic(isExploded ? 'explode' : 'dock') };
-      if (btnRe) btnRe.onclick = () => {
-        if (isExploded) {
-          isExploded = false;
-          if (btnExp) btnExp.classList.remove('active');
-          $('#explodeLabel').textContent = 'Exploded View';
-          playHaptic('dock');
-        } else {
-          T = 0.8;
-          window.T = 0.8;
-          introStart = performance.now() - 800;
-          tick.s1 = tick.s2 = tick.s3 = tick.s4 = tick.s5 = 0;
-          playHaptic('dock');
-        }
-      };
-      if (btnAud) btnAud.onclick = () => { initAudio(); soundEnabled = !soundEnabled; btnAud.classList.toggle('active', soundEnabled); $('#soundLabel').textContent = soundEnabled ? 'Sound ON' : 'Sound FX'; if (soundEnabled) playHaptic('chime') };
-
-      // Equalizer icon in dock toggles Session History Drawer (via HTML onclick), keeping Sound FX separate
-
+      // Wire timeline reset hook to CAD controls defined outside WebGL try/catch
+      let explodeAmt = 0;
       // Animation Loop
       let slide = 0, spin = 0, sw = 0, mx = 0, my = 0, smx = 0, smy = 0, T = 0, last = 0, drag = 0, dragging = false, px = 0, sp = 0, introStart = null;
       const cr = { yaw: SL[0].yaw, x: -.45, y: .15, s: .75 };
@@ -2350,9 +2393,9 @@
         smx += (mx - smx) * (1 - Math.exp(-dt * 6));
         smy += (my - smy) * (1 - Math.exp(-dt * 6));
 
-        explodeAmt += ((isExploded ? 1 : 0) - explodeAmt) * (1 - Math.exp(-dt * 5.5));
+        explodeAmt += ((cadState.isExploded ? 1 : 0) - explodeAmt) * (1 - Math.exp(-dt * 5.5));
 
-        if (soundEnabled) {
+        if (cadState.soundEnabled) {
           if (T > 1.8 && !tick.s1) { tick.s1 = 1; playHaptic('dock') }
           if (T > 2.8 && !tick.s2) { tick.s2 = 1; playHaptic('click') }
           if (T > 3.8 && !tick.s3) { tick.s3 = 1; playHaptic('click') }
@@ -2487,6 +2530,12 @@
         if (sp < .995) R.render(S, C);
         requestAnimationFrame(tick)
       }
+      cadState.resetTimeline = () => {
+        T = 0.8;
+        window.T = 0.8;
+        introStart = performance.now() - 800;
+        tick.s1 = tick.s2 = tick.s3 = tick.s4 = tick.s5 = 0;
+      };
       CG.ready = true;
       requestAnimationFrame(tick);
     } catch (err) {
@@ -2650,8 +2699,8 @@
     </div>
   </div>
 
-  <script src="/static/js/navbar.js?v=20261231b"></script>
-  <script src="/static/js/app.js?v=20261231b"></script>
+  <script src="/static/js/navbar.js?v=20261231c"></script>
+  <script src="/static/js/app.js?v=20261231c"></script>
 </body>
 
 </html>

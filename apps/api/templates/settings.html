@@ -67,28 +67,85 @@
       </div>
     </div>
 
-    <!-- Accent Color Swatches -->
-    <div class="p-4 rounded-2xl bg-[#0e0f16]/90 border border-white/5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-      <div class="min-w-0">
-        <div class="flex items-center gap-2 flex-wrap">
-          <h4 class="font-bold text-xs text-white">Accent Lighting Tone</h4>
-          <span id="accentStatusBadge" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#ff5a1f]/15 text-[#ff5a1f] border border-[#ff5a1f]/40">Solar Orange</span>
+    <!-- Interactive Custom Accent Color Pad -->
+    <div class="p-4 sm:p-5 rounded-2xl bg-[#0e0f16]/90 border border-white/5 flex flex-col gap-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h4 class="font-bold text-xs text-white">Accent Lighting Tone</h4>
+            <span id="accentStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#ff5a1f]/15 text-[#ff5a1f] border border-[#ff5a1f]/40">
+              <span id="accentBadgeDot" class="w-2 h-2 rounded-full bg-[#ff5a1f]"></span>
+              <span id="accentBadgeText">Solar Orange · #FF5A1F</span>
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-0.5">Customize your lighting color anywhere on the pad, hue bar, eyedropper, or hex code</p>
         </div>
-        <p class="text-[11px] text-slate-400 mt-0.5">Choose your signature lighting, active buttons, and ambient glow tone</p>
+        <button type="button" id="resetAccentBtn" onclick="setAccentColor('orange')"
+          class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition-all cursor-pointer self-start sm:self-auto shrink-0">
+          ↺ Reset Default
+        </button>
       </div>
-      <div class="grid grid-cols-3 min-[380px]:flex min-[380px]:flex-wrap items-center justify-items-center gap-2.5 sm:gap-3 shrink-0" role="group" aria-label="Accent Lighting Tone">
-        <button type="button" id="accentBtn-orange" data-accent-swatch="orange" onclick="setAccentColor('orange')" title="Solar Orange (Default)" aria-label="Solar Orange" aria-pressed="true"
-          class="accent-swatch-btn w-8 h-8 rounded-full bg-[#ff5a1f] border-2 border-white shadow-md hover:scale-110 transition-all cursor-pointer flex items-center justify-center text-[11px] font-bold text-white"></button>
-        <button type="button" id="accentBtn-blue" data-accent-swatch="blue" onclick="setAccentColor('blue')" title="Royal Blue" aria-label="Royal Blue" aria-pressed="false"
-          class="accent-swatch-btn w-8 h-8 rounded-full bg-[#2165F7] border-2 border-transparent hover:border-white shadow-md hover:scale-110 transition-all cursor-pointer flex items-center justify-center text-[11px] font-bold text-white"></button>
-        <button type="button" id="accentBtn-purple" data-accent-swatch="purple" onclick="setAccentColor('purple')" title="Cyber Purple" aria-label="Cyber Purple" aria-pressed="false"
-          class="accent-swatch-btn w-8 h-8 rounded-full bg-[#8655FF] border-2 border-transparent hover:border-white shadow-md hover:scale-110 transition-all cursor-pointer flex items-center justify-center text-[11px] font-bold text-white"></button>
-        <button type="button" id="accentBtn-cyan" data-accent-swatch="cyan" onclick="setAccentColor('cyan')" title="Neon Cyan" aria-label="Neon Cyan" aria-pressed="false"
-          class="accent-swatch-btn w-8 h-8 rounded-full bg-[#06B6D4] border-2 border-transparent hover:border-white shadow-md hover:scale-110 transition-all cursor-pointer flex items-center justify-center text-[11px] font-bold text-white"></button>
-        <button type="button" id="accentBtn-pink" data-accent-swatch="pink" onclick="setAccentColor('pink')" title="Electric Pink" aria-label="Electric Pink" aria-pressed="false"
-          class="accent-swatch-btn w-8 h-8 rounded-full bg-[#FF2E74] border-2 border-transparent hover:border-white shadow-md hover:scale-110 transition-all cursor-pointer flex items-center justify-center text-[11px] font-bold text-white"></button>
-        <button type="button" id="accentBtn-green" data-accent-swatch="green" onclick="setAccentColor('green')" title="Emerald Green" aria-label="Emerald Green" aria-pressed="false"
-          class="accent-swatch-btn w-8 h-8 rounded-full bg-[#10B981] border-2 border-transparent hover:border-white shadow-md hover:scale-110 transition-all cursor-pointer flex items-center justify-center text-[11px] font-bold text-white"></button>
+
+      <div id="accentColorPad" class="cg-color-pad flex flex-col gap-3">
+        <!-- 2D Saturation & Brightness Pad -->
+        <div id="colorPadArea" role="slider" tabindex="0" aria-label="Color saturation and brightness pad"
+          class="cg-pad-surface relative w-full h-36 sm:h-40 rounded-2xl overflow-hidden cursor-crosshair select-none touch-none border border-white/15 shadow-inner"
+          style="background-color: #ff5a1f;">
+          <div class="absolute inset-0 pointer-events-none" style="background: linear-gradient(to right, #ffffff 0%, rgba(255,255,255,0) 100%);"></div>
+          <div class="absolute inset-0 pointer-events-none" style="background: linear-gradient(to top, #000000 0%, rgba(0,0,0,0) 100%);"></div>
+          <div id="colorPadThumb"
+            class="absolute w-5 h-5 rounded-full border-2 border-white shadow-[0_0_0_1.5px_rgba(0,0,0,0.65),0_4px_12px_rgba(0,0,0,0.5)] pointer-events-none -translate-x-1/2 -translate-y-1/2 transition-transform duration-75"
+            style="left: 88%; top: 0%; background-color: #ff5a1f;"></div>
+        </div>
+
+        <!-- Full-Spectrum Hue Slider -->
+        <div class="flex flex-col gap-1.5">
+          <div id="colorHueBar"
+            class="relative w-full h-4 rounded-full cursor-pointer select-none touch-none border border-white/15 shadow-inner"
+            style="background: linear-gradient(to right, #ff0000 0%, #ffff00 17%, #00ff00 33%, #00ffff 50%, #0000ff 67%, #ff00ff 83%, #ff0000 100%);">
+            <input type="range" id="accentHueRange" min="0" max="360" value="16" aria-label="Hue spectrum"
+              class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 m-0" />
+            <div id="colorHueThumb"
+              class="absolute top-1/2 w-5 h-5 rounded-full border-2 border-white shadow-[0_0_0_1.5px_rgba(0,0,0,0.6),0_2px_8px_rgba(0,0,0,0.5)] pointer-events-none -translate-x-1/2 -translate-y-1/2"
+              style="left: 4.4%; background-color: #ff4400;"></div>
+          </div>
+        </div>
+
+        <!-- Live Reference Picker, Hex Input & Compact Quick-Jump Tones -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <label for="accentNativeColorPicker" title="Open Reference / System Color Picker"
+              class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 cursor-pointer transition-all shrink-0">
+              <span id="accentPreviewSwatch" class="relative w-5 h-5 rounded-md border border-white/30 shadow-sm overflow-hidden shrink-0" style="background-color: #ff5a1f;">
+                <input type="color" id="accentNativeColorPicker" value="#ff5a1f" aria-label="Reference Color Picker"
+                  class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+              </span>
+              <span class="text-[11px] font-semibold text-slate-300">Pick Reference</span>
+            </label>
+
+            <div class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/10 focus-within:border-[#ff5a1f]/60">
+              <span class="text-[11px] font-mono font-bold text-slate-400">HEX</span>
+              <input type="text" id="accentHexInput" value="#FF5A1F" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Custom Hex Color"
+                class="w-20 bg-transparent text-xs font-mono font-bold text-white uppercase outline-none" />
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Quick Reference Tones">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">Quick</span>
+            <button type="button" id="accentBtn-orange" data-accent-swatch="orange" onclick="setAccentColor('orange')" title="Solar Orange (Default)" aria-label="Solar Orange" aria-pressed="true"
+              class="accent-swatch-btn w-5 h-5 rounded-full bg-[#ff5a1f] border-2 border-white shadow-sm hover:scale-110 transition-all cursor-pointer flex items-center justify-center text-[9px] font-bold text-white"></button>
+            <button type="button" id="accentBtn-blue" data-accent-swatch="blue" onclick="setAccentColor('blue')" title="Royal Blue" aria-label="Royal Blue" aria-pressed="false"
+              class="accent-swatch-btn w-5 h-5 rounded-full bg-[#2165F7] border-2 border-transparent hover:border-white shadow-sm hover:scale-110 transition-all cursor-pointer flex items-center justify-center text-[9px] font-bold text-white"></button>
+            <button type="button" id="accentBtn-purple" data-accent-swatch="purple" onclick="setAccentColor('purple')" title="Cyber Purple" aria-label="Cyber Purple" aria-pressed="false"
+              class="accent-swatch-btn w-5 h-5 rounded-full bg-[#8655FF] border-2 border-transparent hover:border-white shadow-sm hover:scale-110 transition-all cursor-pointer flex items-center justify-center text-[9px] font-bold text-white"></button>
+            <button type="button" id="accentBtn-cyan" data-accent-swatch="cyan" onclick="setAccentColor('cyan')" title="Neon Cyan" aria-label="Neon Cyan" aria-pressed="false"
+              class="accent-swatch-btn w-5 h-5 rounded-full bg-[#06B6D4] border-2 border-transparent hover:border-white shadow-sm hover:scale-110 transition-all cursor-pointer flex items-center justify-center text-[9px] font-bold text-white"></button>
+            <button type="button" id="accentBtn-pink" data-accent-swatch="pink" onclick="setAccentColor('pink')" title="Electric Pink" aria-label="Electric Pink" aria-pressed="false"
+              class="accent-swatch-btn w-5 h-5 rounded-full bg-[#FF2E74] border-2 border-transparent hover:border-white shadow-sm hover:scale-110 transition-all cursor-pointer flex items-center justify-center text-[9px] font-bold text-white"></button>
+            <button type="button" id="accentBtn-green" data-accent-swatch="green" onclick="setAccentColor('green')" title="Emerald Green" aria-label="Emerald Green" aria-pressed="false"
+              class="accent-swatch-btn w-5 h-5 rounded-full bg-[#10B981] border-2 border-transparent hover:border-white shadow-sm hover:scale-110 transition-all cursor-pointer flex items-center justify-center text-[9px] font-bold text-white"></button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -152,13 +209,53 @@
 {% block scripts %}
 <script>
   const ACCENT_META = {
-    orange: { label: 'Solar Orange', hex: '#ff5a1f' },
+    orange: { label: 'Solar Orange', hex: '#FF5A1F' },
     blue:   { label: 'Royal Blue',   hex: '#2165F7' },
     purple: { label: 'Cyber Purple', hex: '#8655FF' },
     cyan:   { label: 'Neon Cyan',    hex: '#06B6D4' },
     pink:   { label: 'Electric Pink', hex: '#FF2E74' },
     green:  { label: 'Emerald Green', hex: '#10B981' },
   };
+  let padState = { h: 16, s: 88, v: 100 };
+
+  function syncPadVisuals(hex, preserveHue) {
+    const tools = window.ClipGlassColorTools;
+    if (!tools) return;
+    const normHex = tools.normalizeHex(hex) || '#FF5A1F';
+    const { r, g, b } = tools.hexToRgb(normHex);
+    const hsv = tools.rgbToHsv(r, g, b);
+    if (!preserveHue) {
+      // Keep current hue if achromatic (black/white/grey)
+      if (hsv.s > 0.5 && hsv.v > 0.5) padState.h = hsv.h;
+    }
+    padState.s = hsv.s;
+    padState.v = hsv.v;
+
+    const pureHueHex = tools.hsvToHex(padState.h, 100, 100);
+    const padArea = document.getElementById('colorPadArea');
+    const padThumb = document.getElementById('colorPadThumb');
+    const hueRange = document.getElementById('accentHueRange');
+    const hueThumb = document.getElementById('colorHueThumb');
+    const nativePicker = document.getElementById('accentNativeColorPicker');
+    const previewSwatch = document.getElementById('accentPreviewSwatch');
+    const hexInput = document.getElementById('accentHexInput');
+
+    if (padArea) padArea.style.backgroundColor = pureHueHex;
+    if (padThumb) {
+      padThumb.style.left = `${Math.max(0, Math.min(100, padState.s))}%`;
+      padThumb.style.top = `${Math.max(0, Math.min(100, 100 - padState.v))}%`;
+      padThumb.style.backgroundColor = normHex;
+    }
+    const huePct = (padState.h / 360) * 100;
+    if (hueRange) hueRange.value = String(Math.round(padState.h));
+    if (hueThumb) {
+      hueThumb.style.left = `${huePct}%`;
+      hueThumb.style.backgroundColor = pureHueHex;
+    }
+    if (nativePicker) nativePicker.value = normHex.toLowerCase();
+    if (previewSwatch) previewSwatch.style.backgroundColor = normHex;
+    if (hexInput && document.activeElement !== hexInput) hexInput.value = normHex;
+  }
 
   function updateThemeUI(prefOverride) {
     const pref = prefOverride || localStorage.getItem('clipglass_theme') || localStorage.getItem('clipglass-theme') || 'dark';
@@ -198,23 +295,45 @@
     }
   }
 
-  function updateAccentUI(accentOverride) {
-    const active = accentOverride || document.documentElement.getAttribute('data-accent') || localStorage.getItem('clipglass_accent') || 'orange';
-    const meta = ACCENT_META[active] || ACCENT_META.orange;
-    const badge = document.getElementById('accentStatusBadge');
-    if (badge) badge.textContent = meta.label;
+  function updateAccentUI(accentOverride, preserveHue = false) {
+    const attrAccent = document.documentElement.getAttribute('data-accent') || localStorage.getItem('clipglass_accent') || 'orange';
+    const active = accentOverride || (attrAccent === 'custom' ? (localStorage.getItem('clipglass_accent_hex') || '#FF5A1F') : attrAccent);
+    const meta = ACCENT_META[active];
+    const tools = window.ClipGlassColorTools;
+    const activeHex = meta ? meta.hex : (tools ? (tools.normalizeHex(active) || localStorage.getItem('clipglass_accent_hex') || '#FF5A1F') : '#FF5A1F');
+    const activeLabel = meta ? `${meta.label} · ${activeHex}` : `Custom · ${activeHex}`;
+
+    const badgeDot = document.getElementById('accentBadgeDot');
+    const badgeText = document.getElementById('accentBadgeText');
+    if (badgeDot) badgeDot.style.backgroundColor = activeHex;
+    if (badgeText) badgeText.textContent = activeLabel;
+
+    syncPadVisuals(activeHex, preserveHue);
+
     Object.keys(ACCENT_META).forEach(key => {
       const btn = document.getElementById(`accentBtn-${key}`);
       if (!btn) return;
       const isSelected = key === active;
       btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
       btn.innerHTML = isSelected ? '✓' : '';
-      btn.style.outline = isSelected ? `2.5px solid ${ACCENT_META[key].hex}` : 'none';
+      btn.style.outline = isSelected ? `2px solid ${ACCENT_META[key].hex}` : 'none';
       btn.style.outlineOffset = isSelected ? '2px' : '0px';
       btn.classList.toggle('border-white', isSelected);
       btn.classList.toggle('border-transparent', !isSelected);
       btn.classList.toggle('scale-110', isSelected);
     });
+  }
+
+  function applyCustomHex(hex, notify = false, preserveHue = false) {
+    const tools = window.ClipGlassColorTools;
+    const cleanHex = tools ? tools.normalizeHex(hex) : hex;
+    if (!cleanHex) return;
+    const applied = window.applyClipGlassAccent ? window.applyClipGlassAccent(cleanHex, true) : cleanHex;
+    updateAccentUI(cleanHex, preserveHue);
+    if (notify && window.showToast) {
+      window.showToast(`Accent lighting set to ${cleanHex}`, 'info');
+    }
+    return applied;
   }
 
   function setAccentColor(accent) {
@@ -224,10 +343,92 @@
       document.documentElement.setAttribute('data-accent', applied);
       localStorage.setItem('clipglass_accent', applied);
     }
-    updateAccentUI(applied);
+    updateAccentUI(applied, false);
     if (window.showToast) {
       const label = (ACCENT_META[applied] || {}).label || applied.toUpperCase();
       window.showToast(`Accent lighting set to ${label}`, 'info');
+    }
+  }
+
+  function initColorPadInteractions() {
+    const padArea = document.getElementById('colorPadArea');
+    const hueRange = document.getElementById('accentHueRange');
+    const nativePicker = document.getElementById('accentNativeColorPicker');
+    const hexInput = document.getElementById('accentHexInput');
+    const tools = window.ClipGlassColorTools;
+    if (!tools) return;
+
+    function updateFromPadPointer(clientX, clientY, commitNotify = false) {
+      if (!padArea) return;
+      const rect = padArea.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const sat = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
+      const val = Math.max(0, Math.min(100, (1 - (clientY - rect.top) / rect.height) * 100));
+      padState.s = sat;
+      padState.v = val;
+      const hex = tools.hsvToHex(padState.h, padState.s, padState.v);
+      applyCustomHex(hex, commitNotify, true);
+    }
+
+    if (padArea) {
+      let dragging = false;
+      padArea.addEventListener('pointerdown', (e) => {
+        dragging = true;
+        if (padArea.setPointerCapture) {
+          try { padArea.setPointerCapture(e.pointerId); } catch {}
+        }
+        updateFromPadPointer(e.clientX, e.clientY, false);
+      });
+      padArea.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        updateFromPadPointer(e.clientX, e.clientY, false);
+      });
+      const finishPad = (e) => {
+        if (!dragging) return;
+        dragging = false;
+        updateFromPadPointer(e.clientX, e.clientY, true);
+      };
+      padArea.addEventListener('pointerup', finishPad);
+      padArea.addEventListener('pointercancel', finishPad);
+      padArea.addEventListener('keydown', (e) => {
+        const step = e.shiftKey ? 10 : 3;
+        let dirty = false;
+        if (e.key === 'ArrowRight') { padState.s = Math.min(100, padState.s + step); dirty = true; }
+        else if (e.key === 'ArrowLeft') { padState.s = Math.max(0, padState.s - step); dirty = true; }
+        else if (e.key === 'ArrowUp') { padState.v = Math.min(100, padState.v + step); dirty = true; }
+        else if (e.key === 'ArrowDown') { padState.v = Math.max(0, padState.v - step); dirty = true; }
+        if (dirty) {
+          e.preventDefault();
+          applyCustomHex(tools.hsvToHex(padState.h, padState.s, padState.v), false, true);
+        }
+      });
+    }
+
+    if (hueRange) {
+      const onHue = (notify) => {
+        padState.h = Number(hueRange.value) || 0;
+        const hex = tools.hsvToHex(padState.h, Math.max(20, padState.s), Math.max(25, padState.v));
+        applyCustomHex(hex, notify, true);
+      };
+      hueRange.addEventListener('input', () => onHue(false));
+      hueRange.addEventListener('change', () => onHue(true));
+    }
+
+    if (nativePicker) {
+      nativePicker.addEventListener('input', (e) => applyCustomHex(e.target.value, false, false));
+      nativePicker.addEventListener('change', (e) => applyCustomHex(e.target.value, true, false));
+    }
+
+    if (hexInput) {
+      hexInput.addEventListener('input', (e) => {
+        const norm = tools.normalizeHex(e.target.value);
+        if (norm) applyCustomHex(norm, false, false);
+      });
+      hexInput.addEventListener('change', (e) => {
+        const norm = tools.normalizeHex(e.target.value);
+        if (norm) applyCustomHex(norm, true, false);
+        else hexInput.value = tools.hsvToHex(padState.h, padState.s, padState.v);
+      });
     }
   }
 
@@ -321,6 +522,7 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     updateThemeUI();
+    initColorPadInteractions();
     updateAccentUI();
     updateSoundUI();
     highlightPrefButtons();
