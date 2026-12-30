@@ -1,14 +1,88 @@
 // ClipGlass Liquid Navigation & Sensory Engine
 (function() {
-  // Single Dark Theme Enforcer
-  function initTheme() {
-    document.documentElement.classList.add('dark');
-    document.documentElement.dataset.theme = 'dark';
-    localStorage.setItem('clipglass-theme', 'dark');
-    localStorage.setItem('cg_theme', 'dark');
-    localStorage.setItem('clipglass_theme', 'dark');
+  const VALID_THEMES = ['dark', 'light', 'system'];
+  const VALID_ACCENTS = ['orange', 'amber', 'blue', 'purple', 'violet', 'cyan', 'sky', 'pink', 'crimson', 'green', 'emerald'];
+
+  function resolveTheme(pref) {
+    if (pref === 'system') {
+      return (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+    }
+    return pref === 'light' ? 'light' : 'dark';
   }
-  initTheme();
+
+  function applyClipGlassTheme(pref, persist = true) {
+    const cleanPref = VALID_THEMES.includes(pref) ? pref : 'dark';
+    const resolved = resolveTheme(cleanPref);
+    document.documentElement.classList.remove('dark', 'light');
+    document.documentElement.classList.add(resolved);
+    document.documentElement.setAttribute('data-theme', resolved);
+    document.documentElement.setAttribute('data-theme-pref', cleanPref);
+
+    if (persist) {
+      try {
+        localStorage.setItem('clipglass-theme', cleanPref);
+        localStorage.setItem('cg_theme', cleanPref);
+        localStorage.setItem('clipglass_theme', cleanPref);
+      } catch {}
+    }
+
+    document.querySelectorAll('[data-theme-icon]').forEach(el => {
+      el.textContent = resolved === 'light' ? '☀️' : '🌙';
+    });
+
+    try {
+      window.dispatchEvent(new CustomEvent('clipglass:themechange', { detail: { pref: cleanPref, theme: resolved } }));
+    } catch {}
+    return resolved;
+  }
+
+  function applyClipGlassAccent(accent, persist = true) {
+    const cleanAccent = VALID_ACCENTS.includes(accent) ? accent : 'orange';
+    document.documentElement.setAttribute('data-accent', cleanAccent);
+    if (persist) {
+      try {
+        localStorage.setItem('clipglass_accent', cleanAccent);
+      } catch {}
+    }
+    try {
+      window.dispatchEvent(new CustomEvent('clipglass:accentchange', { detail: { accent: cleanAccent } }));
+    } catch {}
+    return cleanAccent;
+  }
+
+  function toggleClipGlassTheme() {
+    const cur = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    applyClipGlassTheme(cur, true);
+    if (window.showToast) window.showToast(`Theme switched to ${cur.toUpperCase()} mode`, 'info');
+    return cur;
+  }
+
+  function initThemeAndAccent() {
+    let savedPref = 'dark';
+    let savedAccent = 'orange';
+    try {
+      savedPref = localStorage.getItem('clipglass_theme') || localStorage.getItem('clipglass-theme') || localStorage.getItem('cg_theme') || 'dark';
+      savedAccent = localStorage.getItem('clipglass_accent') || 'orange';
+    } catch {}
+    applyClipGlassTheme(savedPref, false);
+    applyClipGlassAccent(savedAccent, false);
+  }
+
+  window.resolveClipGlassTheme = resolveTheme;
+  window.applyClipGlassTheme = applyClipGlassTheme;
+  window.applyClipGlassAccent = applyClipGlassAccent;
+  window.toggleClipGlassTheme = toggleClipGlassTheme;
+
+  initThemeAndAccent();
+
+  try {
+    if (window.matchMedia) {
+      window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
+        const pref = document.documentElement.getAttribute('data-theme-pref') || 'dark';
+        if (pref === 'system') applyClipGlassTheme('system', false);
+      });
+    }
+  } catch {}
 
   // Web Audio Sensory Chimes
   let audioCtx = null;

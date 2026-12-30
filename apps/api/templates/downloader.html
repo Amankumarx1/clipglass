@@ -14,24 +14,28 @@
     </p>
   </div>
 
-  <!-- Primary Centered URL Input Pill -->
+  <!-- Primary Centered URL Input Pill (Stacks cleanly below 640px with zero overflow) -->
   <div class="w-full max-w-2xl mx-auto">
     <div
-      class="w-full bg-[#12131a] rounded-full p-2 pl-5 flex items-center gap-3 border border-white/10 shadow-[0_16px_40px_rgba(0,0,0,0.6)] focus-within:border-[#ff5a1f]/50 transition-all">
-      <span class="text-[#ff5a1f] text-sm">🔗</span>
-      <input type="url" id="downloaderUrlInput" placeholder="Paste a YouTube or YouTube Music link"
-        class="flex-1 bg-transparent text-xs sm:text-sm text-white outline-none font-normal placeholder:text-[#8B8D98]"
-        onkeydown="if(event.key === 'Enter') { event.preventDefault(); inspectDownloaderUrl(); }" />
-      <button type="button" onclick="handleDownloaderPasteClick()" title="Paste link from clipboard"
-        class="h-9 px-4 rounded-full bg-white/[0.06] hover:bg-white/10 text-white text-xs font-semibold tracking-wider transition-all flex items-center gap-1.5 shrink-0 cursor-pointer">
-        <span>📋</span>
-        <span>Paste Link</span>
-      </button>
-      <button type="button" id="inspectBtn" onclick="inspectDownloaderUrl()"
-        class="h-9 px-6 rounded-full btn-pill-red text-white text-xs font-bold tracking-wider uppercase transition-all flex items-center gap-1 shrink-0 cursor-pointer">
-        <span id="inspectBtnText">Inspect</span>
-        <span>→</span>
-      </button>
+      class="w-full bg-[#12131a] rounded-2xl sm:rounded-full p-2.5 sm:p-2 sm:pl-5 flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 border border-white/10 shadow-[0_16px_40px_rgba(0,0,0,0.6)] focus-within:border-[#ff5a1f]/50 transition-all">
+      <div class="flex items-center gap-2.5 flex-1 min-w-0 w-full sm:w-auto pl-1 sm:pl-0">
+        <span class="text-[#ff5a1f] text-sm shrink-0">🔗</span>
+        <input type="url" id="downloaderUrlInput" placeholder="Paste a YouTube or YouTube Music link"
+          class="flex-1 min-w-0 w-full bg-transparent text-xs sm:text-sm text-white outline-none font-normal placeholder:text-[#8B8D98]"
+          onkeydown="if(event.key === 'Enter') { event.preventDefault(); inspectDownloaderUrl(); }" />
+      </div>
+      <div class="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
+        <button type="button" onclick="handleDownloaderPasteClick()" title="Paste link from clipboard"
+          class="h-9 px-3.5 sm:px-4 rounded-full bg-white/[0.06] hover:bg-white/10 text-white text-xs font-semibold tracking-wider transition-all flex items-center gap-1.5 shrink-0 cursor-pointer">
+          <span>📋</span>
+          <span>Paste Link</span>
+        </button>
+        <button type="button" id="inspectBtn" onclick="inspectDownloaderUrl()"
+          class="h-9 px-5 sm:px-6 rounded-full btn-pill-red text-white text-xs font-bold tracking-wider uppercase transition-all flex items-center gap-1 shrink-0 cursor-pointer">
+          <span id="inspectBtnText">Inspect</span>
+          <span>→</span>
+        </button>
+      </div>
     </div>
   </div>
 
@@ -137,15 +141,15 @@
         <label class="text-[10px] font-semibold text-[#8B8D98] uppercase tracking-[0.14em] block mb-1.5">Download
           Mode</label>
         <div class="grid grid-cols-3 gap-2 p-1 rounded-full bg-[#0e0f16] border border-white/10">
-          <button type="button" id="modeVideoAudioBtn" onclick="setOutputMode('video+audio')"
+          <button type="button" id="modeVideoAudioBtn" onclick="setOutputMode('video+audio')" aria-pressed="true"
             class="py-2 rounded-full text-xs font-semibold transition-all bg-[#ff5a1f] text-white shadow-sm flex items-center justify-center gap-1.5">
             <span>Video + Audio</span>
           </button>
-          <button type="button" id="modeVideoOnlyBtn" onclick="setOutputMode('video-only')"
+          <button type="button" id="modeVideoOnlyBtn" onclick="setOutputMode('video-only')" aria-pressed="false"
             class="py-2 rounded-full text-xs font-semibold transition-all text-[#8B8D98] hover:text-white flex items-center justify-center gap-1.5">
             <span>Video only</span>
           </button>
-          <button type="button" id="modeAudioOnlyBtn" onclick="setOutputMode('audio')"
+          <button type="button" id="modeAudioOnlyBtn" onclick="setOutputMode('audio')" aria-pressed="false"
             class="py-2 rounded-full text-xs font-semibold transition-all text-[#8B8D98] hover:text-white flex items-center justify-center gap-1.5">
             <span>Audio only</span>
           </button>
@@ -209,17 +213,17 @@
 
       <!-- Extras: Trimming, Subtitles, Thumbnail, Metadata & Chapters -->
       <div class="flex flex-col gap-3 p-3.5 rounded-2xl bg-[#0e0f16]/90 border border-white/[0.08]">
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
-          <label class="flex items-center gap-2 text-slate-300 cursor-pointer select-none">
-            <input type="checkbox" id="optEmbedMeta" checked onchange="markCustomPreset()" class="w-3.5 h-3.5 rounded accent-[#ff5a1f]" />
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px]">
+          <label class="flex items-center gap-1.5 text-slate-300 cursor-pointer select-none whitespace-nowrap">
+            <input type="checkbox" id="optEmbedMeta" checked onchange="markCustomPreset()" class="w-3.5 h-3.5 rounded accent-[#ff5a1f] shrink-0" />
             <span>Embed Metadata</span>
           </label>
-          <label class="flex items-center gap-2 text-slate-300 cursor-pointer select-none">
-            <input type="checkbox" id="optThumbExtract" onchange="markCustomPreset()" class="w-3.5 h-3.5 rounded accent-[#ff5a1f]" />
+          <label class="flex items-center gap-1.5 text-slate-300 cursor-pointer select-none whitespace-nowrap">
+            <input type="checkbox" id="optThumbExtract" onchange="markCustomPreset()" class="w-3.5 h-3.5 rounded accent-[#ff5a1f] shrink-0" />
             <span>Cover Art / Thumb</span>
           </label>
-          <label class="flex items-center gap-2 text-slate-300 cursor-pointer select-none">
-            <input type="checkbox" id="optTrimEnable" onchange="toggleTrimInputs()" class="w-3.5 h-3.5 rounded accent-[#ff5a1f]" />
+          <label class="flex items-center gap-1.5 text-slate-300 cursor-pointer select-none whitespace-nowrap">
+            <input type="checkbox" id="optTrimEnable" onchange="toggleTrimInputs()" class="w-3.5 h-3.5 rounded accent-[#ff5a1f] shrink-0" />
             <span>✂ Trim Segment</span>
           </label>
         </div>
@@ -269,9 +273,9 @@
       <div class="mt-auto pt-4 border-t border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div class="flex items-center gap-2">
-            <span class="text-[10px] font-semibold text-[#8B8D98] uppercase tracking-[0.14em]">Estimated Size</span>
+            <span class="text-[10px] font-semibold text-[#8B8D98] uppercase tracking-[0.14em] whitespace-nowrap">Estimated Size</span>
             <span id="sizeAccuracyBadge"
-              class="hidden px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#ff5a1f]/20 text-[#ff5a1f] border border-[#ff5a1f]/40">Actual Stream Size</span>
+              class="hidden px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#ff5a1f]/20 text-[#ff5a1f] border border-[#ff5a1f]/40 whitespace-nowrap shrink-0">Actual Stream Size</span>
           </div>
           <p id="estimatedSizeText" class="text-xl font-bold text-white mt-0.5">--</p>
           <span id="sizeBreakdownText" class="text-[10px] text-[#8B8D98] block mt-0.5">Paste or fetch a link to calculate size</span>
@@ -316,8 +320,14 @@
         <span>·</span>
         <span id="jobEtaText">ETA: --:--</span>
       </div>
-      <button type="button" onclick="cancelDownloaderJob()"
-        class="text-xs text-rose-400 hover:underline cursor-pointer">Cancel</button>
+      <div class="flex items-center gap-3">
+        <button type="button" id="cancelJobBtn" onclick="cancelDownloaderJob()"
+          class="text-xs text-rose-400 hover:underline cursor-pointer">Cancel</button>
+        <button type="button" id="retryJobBtn" onclick="retryDownloaderJob()"
+          class="hidden text-xs font-semibold text-[#ff5a1f] hover:underline cursor-pointer">Try Again</button>
+        <button type="button" id="dismissJobBtn" onclick="dismissJobProgressPanel()"
+          class="hidden text-xs text-slate-400 hover:text-white hover:underline cursor-pointer">Dismiss</button>
+      </div>
     </div>
 
     <!-- Completion Actions -->
@@ -391,6 +401,9 @@
   let activeCompletedFilename = '';
   let expiryTimerInterval = null;
   let waveformPeaksCache = [];
+  let activeInspectController = null;
+  let activeInspectInFlightUrl = null;
+  let lastDownloadType = 'video';
 
   function openActiveInStudio() {
     playGlassTick();
@@ -436,6 +449,24 @@
     }
   }
 
+  function setProgressControlsState(state) {
+    const cancelBtn = document.getElementById('cancelJobBtn');
+    const retryBtn = document.getElementById('retryJobBtn');
+    const dismissBtn = document.getElementById('dismissJobBtn');
+    if (cancelBtn) cancelBtn.classList.toggle('hidden', state !== 'active');
+    if (retryBtn) retryBtn.classList.toggle('hidden', state !== 'failed');
+    if (dismissBtn) dismissBtn.classList.toggle('hidden', state !== 'failed' && state !== 'cancelled');
+  }
+
+  function dismissJobProgressPanel() {
+    playGlassTick();
+    document.getElementById('jobProgressContainer')?.classList.add('hidden');
+  }
+
+  function retryDownloaderJob() {
+    triggerDownload(lastDownloadType || (currentMode === 'audio' ? 'audio' : 'video'));
+  }
+
   function cancelDownloaderJob() {
     playGlassTick();
     if (activeEventSource) {
@@ -458,11 +489,12 @@
     if (eta) eta.textContent = 'ETA: --:--';
     const actions = document.getElementById('downloadDoneActions');
     if (actions) actions.classList.add('hidden');
+    setProgressControlsState('cancelled');
 
     setTimeout(() => {
       const container = document.getElementById('jobProgressContainer');
       if (container) container.classList.add('hidden');
-    }, 1200);
+    }, 900);
 
     if (window.showToast) {
       showToast('Download cancelled', 'info');
@@ -529,7 +561,6 @@
         const cleaned = text.trim();
         input.value = cleaned;
         targetUrl = cleaned;
-        showToast('Link pasted! Fetching media stream...', 'fetching');
         await inspectMedia(cleaned);
       } else {
         input.focus();
@@ -772,7 +803,34 @@
     const lang = document.getElementById('dlSubLang')?.value || 'en';
     const fmt = document.getElementById('dlSubFormat')?.value || 'srt';
     const dlUrl = `/api/v1/subtitles/download?url=${encodeURIComponent(reqUrl)}&lang=${encodeURIComponent(lang)}&format=${encodeURIComponent(fmt)}`;
-    window.open(dlUrl, '_blank');
+    try {
+      showToast(`Fetching ${lang.toUpperCase()} subtitles (${fmt.toUpperCase()})...`, 'fetching', 2500);
+      const res = await fetch(dlUrl);
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        const msg = (errJson.detail && (errJson.detail.explanation || errJson.detail.title)) || `Subtitles unavailable for language "${lang}".`;
+        showToast(msg, 'error');
+        return;
+      }
+      const blob = await res.blob();
+      let filename = `subtitles_${lang}.${fmt}`;
+      const disp = res.headers.get('content-disposition') || '';
+      const fnMatch = disp.match(/filename\*=UTF-8''([^;]+)|filename="([^"]+)"/i);
+      if (fnMatch) {
+        filename = decodeURIComponent(fnMatch[1] || fnMatch[2] || filename);
+      }
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
+      showToast(`✓ Downloaded ${filename}`, 'success');
+    } catch (e) {
+      showToast('Failed to fetch subtitles for this video.', 'error');
+    }
   }
 
   function updateQualityButtonsUI() {
@@ -787,7 +845,7 @@
       if (qVal === 'best') {
         const topH = availableHeights[0];
         opt.textContent = (topH && topH.approxSize)
-          ? `${baseLabel} (${topH.height}p · ${formatBytes(topH.approxSize)})`
+          ? `Best (${topH.height}p · ${formatBytes(topH.approxSize)})`
           : baseLabel;
         return;
       }
@@ -817,13 +875,24 @@
   }
 
   async function inspectMedia(url) {
+    const trimmedUrl = (url || '').trim();
+    if (!trimmedUrl) return;
+    if (activeInspectInFlightUrl === trimmedUrl && activeInspectController) {
+      return;
+    }
+    if (activeInspectController) {
+      try { activeInspectController.abort(); } catch {}
+    }
+    activeInspectController = new AbortController();
+    activeInspectInFlightUrl = trimmedUrl;
+    const thisController = activeInspectController;
     try {
       showToast('Fetching media stream from link...', 'fetching');
       const urlInput = document.getElementById('downloaderUrlInput');
       if (urlInput && !urlInput.value) {
-        urlInput.value = url;
+        urlInput.value = trimmedUrl;
       }
-      const res = await fetch(`/api/inspect?url=${encodeURIComponent(url)}`);
+      const res = await fetch(`/api/inspect?url=${encodeURIComponent(trimmedUrl)}`, { signal: thisController.signal });
       if (res.ok) {
         const data = await res.json();
         inspectedMediaData = data;
@@ -853,6 +922,10 @@
           const escSub = window.escapeHtml || (s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])));
           if (subs.length > 0) {
             subLangSel.innerHTML = subs.map(s => `<option value="${escSub(s.lang)}">${escSub(s.name)} (${escSub(s.lang)})</option>`).join('');
+            const preferred = subs.find(s => ['en', 'en-US', 'en-orig', 'hi', 'hi-orig'].includes(s.lang))
+              || subs.find(s => s.lang.endsWith('-orig'))
+              || subs[0];
+            if (preferred) subLangSel.value = preferred.lang;
           } else {
             subLangSel.innerHTML = `<option value="en">English (Auto/Fallback)</option>`;
           }
@@ -919,8 +992,14 @@
         showToast(`✕ ${errMsg}`, 'error');
       }
     } catch (e) {
+      if (e && e.name === 'AbortError') return;
       console.warn('Inspect fallback:', e);
       showToast('Error inspecting stream', 'error');
+    } finally {
+      if (activeInspectController === thisController) {
+        activeInspectController = null;
+        activeInspectInFlightUrl = null;
+      }
     }
   }
 
@@ -936,25 +1015,25 @@
     const startVideoBtn = document.getElementById('startVideoBtn');
     const startAudioBtn = document.getElementById('startAudioBtn');
 
-    // Reset styles
-    [videoAudioBtn, videoOnlyBtn, audioOnlyBtn].forEach(b => {
-      b.className = 'py-2 rounded-full text-xs font-semibold transition-all text-[#8B8D98] hover:text-white flex items-center justify-center gap-1.5';
+    // Reset styles & ARIA pressed state
+    [
+      [videoAudioBtn, mode !== 'audio' && mode !== 'video-only'],
+      [videoOnlyBtn, mode === 'video-only'],
+      [audioOnlyBtn, mode === 'audio']
+    ].forEach(([btn, isActive]) => {
+      if (!btn) return;
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      btn.className = isActive
+        ? 'py-2 rounded-full text-xs font-semibold transition-all bg-[#ff5a1f] text-white shadow-sm flex items-center justify-center gap-1.5'
+        : 'py-2 rounded-full text-xs font-semibold transition-all text-[#8B8D98] hover:text-white flex items-center justify-center gap-1.5';
     });
 
     if (mode === 'audio') {
-      audioOnlyBtn.className = 'py-2 rounded-full text-xs font-semibold transition-all bg-[#ff5a1f] text-white shadow-sm flex items-center justify-center gap-1.5';
       videoSec.classList.add('hidden');
       audioSec.classList.remove('hidden');
       if (startVideoBtn) startVideoBtn.classList.add('hidden');
       if (startAudioBtn) startAudioBtn.classList.remove('hidden');
-    } else if (mode === 'video-only') {
-      videoOnlyBtn.className = 'py-2 rounded-full text-xs font-semibold transition-all bg-[#ff5a1f] text-white shadow-sm flex items-center justify-center gap-1.5';
-      videoSec.classList.remove('hidden');
-      audioSec.classList.add('hidden');
-      if (startVideoBtn) startVideoBtn.classList.remove('hidden');
-      if (startAudioBtn) startAudioBtn.classList.add('hidden');
     } else {
-      videoAudioBtn.className = 'py-2 rounded-full text-xs font-semibold transition-all bg-[#ff5a1f] text-white shadow-sm flex items-center justify-center gap-1.5';
       videoSec.classList.remove('hidden');
       audioSec.classList.add('hidden');
       if (startVideoBtn) startVideoBtn.classList.remove('hidden');
@@ -1217,10 +1296,12 @@
     const wantThumb = Boolean(document.getElementById('optThumbExtract')?.checked);
     const embedMeta = Boolean(document.getElementById('optEmbedMeta')?.checked);
 
+    lastDownloadType = type;
     const prog = document.getElementById('jobProgressContainer');
     prog.classList.remove('hidden');
     document.getElementById('downloadDoneActions').classList.add('hidden');
     document.getElementById('audioPreviewBox')?.classList.add('hidden');
+    setProgressControlsState('active');
     document.getElementById('jobStageText').textContent = reqFilename || 'Downloading media stream...';
     document.getElementById('jobFormatBadge').textContent = type === 'audio' ? `${reqFormat.toUpperCase()} ${selectedAudioBitrate || ''}`.trim() : `${reqFormat.toUpperCase()} ${reqQuality.toUpperCase()}`;
     document.getElementById('jobPercentText').textContent = '0%';
@@ -1253,6 +1334,7 @@
         const msg = (errJson.detail && (errJson.detail.explanation || errJson.detail)) || 'Download job initialization failed.';
         showToast(msg, 'error');
         document.getElementById('jobStageText').textContent = msg;
+        setProgressControlsState('failed');
         return;
       }
 
@@ -1261,6 +1343,7 @@
 
       if (activeEventSource) {
         activeEventSource.close();
+        activeEventSource = null;
       }
 
       // Connect to real SSE stream
@@ -1280,6 +1363,7 @@
         else if (data.state === 'embedding') stage = 'Embedding metadata & cover art...';
         else if (data.state === 'ready') stage = 'Assembly Complete!';
         else if (data.state === 'failed') stage = 'Processing Failed';
+        else if (data.state === 'cancelled') stage = 'Download cancelled';
 
         document.getElementById('jobStageText').textContent = stage;
 
@@ -1296,16 +1380,32 @@
         }
 
         if (data.state === 'ready') {
-          activeEventSource.close();
+          if (activeEventSource) {
+            activeEventSource.close();
+            activeEventSource = null;
+          }
+          setProgressControlsState('ready');
           handleJobCompletedUI(jobId, data, reqFormat, type);
         } else if (data.state === 'failed') {
-          activeEventSource.close();
+          if (activeEventSource) {
+            activeEventSource.close();
+            activeEventSource = null;
+          }
+          setProgressControlsState('failed');
           const errDetail = (data.error && data.error.explanation) || 'Job failed during execution.';
+          document.getElementById('jobStageText').textContent = `Failed: ${errDetail}`;
           showToast(errDetail, 'error');
+        } else if (data.state === 'cancelled') {
+          if (activeEventSource) {
+            activeEventSource.close();
+            activeEventSource = null;
+          }
+          setProgressControlsState('cancelled');
         }
       });
 
       activeEventSource.onerror = (err) => {
+        if (!activeEventSource || !activeJobId) return;
         console.warn('SSE event notice:', err);
         setTimeout(async () => {
           if (!activeJobId) return;
@@ -1317,13 +1417,16 @@
             document.getElementById('jobPercentText').textContent = `${percent}%`;
             document.getElementById('jobProgressBar').style.width = `${percent}%`;
             if (data.state === 'ready') {
-              if (activeEventSource) activeEventSource.close();
+              if (activeEventSource) { activeEventSource.close(); activeEventSource = null; }
+              setProgressControlsState('ready');
               document.getElementById('jobStageText').textContent = 'Assembly Complete!';
               handleJobCompletedUI(activeJobId, data, reqFormat, type);
             } else if (data.state === 'failed') {
-              if (activeEventSource) activeEventSource.close();
-              document.getElementById('jobStageText').textContent = 'Processing Failed';
-              showToast((data.error && data.error.explanation) || 'Job failed during execution.', 'error');
+              if (activeEventSource) { activeEventSource.close(); activeEventSource = null; }
+              setProgressControlsState('failed');
+              const errDetail = (data.error && data.error.explanation) || 'Job failed during execution.';
+              document.getElementById('jobStageText').textContent = `Failed: ${errDetail}`;
+              showToast(errDetail, 'error');
             }
           } catch {}
         }, 3000);
@@ -1331,6 +1434,7 @@
 
     } catch (e) {
       console.error(e);
+      setProgressControlsState('failed');
       showToast('Error sending job to server', 'error');
     }
   }

@@ -1,9 +1,10 @@
 # Dockerfile.api - ClipGlass FastAPI Backend
 FROM python:3.13-slim-bookworm
 
-# Install ffmpeg and system runtime dependencies
+# Install ffmpeg, nodejs (yt-dlp EJS challenge solver), and system runtime dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
+    nodejs \
     fonts-liberation \
     fonts-dejavu-core \
     fonts-noto-color-emoji \

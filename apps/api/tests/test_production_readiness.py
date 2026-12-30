@@ -848,6 +848,57 @@ def test_popup_notification_auto_dismiss_contracts():
     assert "cg-floating-popup" in auto_clip_html
 
 
+def test_inspect_prioritizes_native_and_primary_subtitles():
+    from unittest.mock import patch
+    from services.ytdlp_service import inspect_video, build_ytdlp_runtime_opts
+
+    auto_caps = {
+        "ab": [{"name": "Abkhazian", "url": "https://www.youtube.com/api/timedtext?v=dQw4w9WgXcQ&tlang=ab"}],
+        "aa": [{"name": "Afar", "url": "https://www.youtube.com/api/timedtext?v=dQw4w9WgXcQ&tlang=aa"}],
+        "af": [{"name": "Afrikaans", "url": "https://www.youtube.com/api/timedtext?v=dQw4w9WgXcQ&tlang=af"}],
+        "ak": [{"name": "Akan", "url": "https://www.youtube.com/api/timedtext?v=dQw4w9WgXcQ&tlang=ak"}],
+        "sq": [{"name": "Albanian", "url": "https://www.youtube.com/api/timedtext?v=dQw4w9WgXcQ&tlang=sq"}],
+        "am": [{"name": "Amharic", "url": "https://www.youtube.com/api/timedtext?v=dQw4w9WgXcQ&tlang=am"}],
+        "ar": [{"name": "Arabic", "url": "https://www.youtube.com/api/timedtext?v=dQw4w9WgXcQ&tlang=ar"}],
+        "hy": [{"name": "Armenian", "url": "https://www.youtube.com/api/timedtext?v=dQw4w9WgXcQ&tlang=hy"}],
+        "as": [{"name": "Assamese", "url": "https://www.youtube.com/api/timedtext?v=dQw4w9WgXcQ&tlang=as"}],
+        "ay": [{"name": "Aymara", "url": "https://www.youtube.com/api/timedtext?v=dQw4w9WgXcQ&tlang=ay"}],
+        "az": [{"name": "Azerbaijani", "url": "https://www.youtube.com/api/timedtext?v=dQw4w9WgXcQ&tlang=az"}],
+        "bn": [{"name": "Bangla", "url": "https://www.youtube.com/api/timedtext?v=dQw4w9WgXcQ&tlang=bn"}],
+        "bs": [{"name": "Bosnian", "url": "https://www.youtube.com/api/timedtext?v=dQw4w9WgXcQ&tlang=bs"}],
+        "hi": [{"name": "Hindi", "url": "https://www.youtube.com/api/timedtext?v=dQw4w9WgXcQ&caps=asr"}],
+        "hi-orig": [{"name": "Hindi (Original)", "url": "https://www.youtube.com/api/timedtext?v=dQw4w9WgXcQ&caps=asr"}],
+        "en": [{"name": "English", "url": "https://www.youtube.com/api/timedtext?v=dQw4w9WgXcQ&tlang=en"}],
+    }
+    fake_info = {
+        "id": "dQw4w9WgXcQ",
+        "title": "Test Video",
+        "uploader": "Channel",
+        "language": "hi",
+        "duration": 180,
+        "formats": [{"height": 1080, "vcodec": "avc1", "acodec": "none", "filesize": 40_000_000}],
+        "subtitles": {},
+        "automatic_captions": auto_caps,
+        "chapters": [],
+    }
+
+    class _FakeYDL:
+        def __init__(self, *a, **kw): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def extract_info(self, url, download=False): return fake_info
+
+    with patch("yt_dlp.YoutubeDL", _FakeYDL):
+        resp, err = inspect_video("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+
+    assert err is None and resp is not None
+    langs = [s.lang for s in resp.availableSubtitles]
+    assert "hi" in langs and "hi-orig" in langs and "en" in langs
+    assert langs.index("hi") < langs.index("aa")
+    opts = build_ytdlp_runtime_opts()
+    assert "retries" in opts and opts["retries"] >= 2
+
+
 
 
 

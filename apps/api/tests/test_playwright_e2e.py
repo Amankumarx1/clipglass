@@ -132,6 +132,11 @@ def test_playwright_desktop_workflows(live_server_url):
             page.select_option("#quickPresetSelect", "best_1080p")
             assert page.locator("#videoQualitySelect").is_visible()
             assert page.locator("#startVideoBtn").is_visible()
+            assert page.get_attribute("#modeVideoAudioBtn", "aria-pressed") == "true"
+            page.click("#modeAudioOnlyBtn")
+            assert page.get_attribute("#modeAudioOnlyBtn", "aria-pressed") == "true"
+            assert page.get_attribute("#modeVideoAudioBtn", "aria-pressed") == "false"
+            page.click("#modeVideoAudioBtn")
 
             page.click("#optTrimEnable")
             assert page.is_checked("#optTrimEnable")
@@ -139,8 +144,11 @@ def test_playwright_desktop_workflows(live_server_url):
             assert page.locator("#downloaderConsentCheckbox").count() == 0
             assert page.is_enabled("#startVideoBtn")
 
-            # 3. Auto Clip Studio: Open & close Explainer Short modal
+            # 3. Auto Clip Studio: Open & close Explainer Short modal and Zoom Preview overlay
             page.goto(f"{live_server_url}/auto-clip", wait_until="domcontentloaded")
+            page.click("button[onclick*=\"openSelectionZoomOverlay('all')\"]")
+            page.wait_for_function("() => document.getElementById('selectionZoomOverlay')?.classList.contains('active') && parseFloat(getComputedStyle(document.getElementById('selectionZoomOverlay')).opacity) > 0.95", timeout=2000)
+            page.keyboard.press("Escape")
             page.click("#openExplainerBtn")
             assert page.locator("#explainerModal").is_visible()
             page.fill("#explainerTopicInput", "Why IMAX 70mm captures deeper detail than digital")
@@ -168,7 +176,41 @@ def test_playwright_desktop_workflows(live_server_url):
             page.fill("#autoEffectsPanel #autoSearchInput", "echo")
             assert page.locator("#autoEffectsPanel #autoEffectsGrid").is_visible()
 
-            # 6. FAQ: Filter search & expand accordion
+            # 6. Video Trimmer, Jobs, Recent, Settings, FAQ, Help & Legal pages
+            page.goto(f"{live_server_url}/video-trimmer", wait_until="domcontentloaded")
+            page.click("#opRemoveBtn")
+            page.click("#opTrimBtn")
+            page.click("#cutModeEncodeBtn")
+            page.click("#cutModeCopyBtn")
+
+            for utility_route in ("/jobs", "/recent", "/how-it-works", "/terms", "/privacy", "/copyright", "/design"):
+                resp = page.goto(f"{live_server_url}{utility_route}", wait_until="domcontentloaded")
+                assert resp and resp.status == 200
+
+            # 7. Settings: Real Light/Dark theme switch, Accent lighting tone change, persistence across reload
+            page.goto(f"{live_server_url}/settings", wait_until="load")
+            dark_bg = page.evaluate("() => getComputedStyle(document.body).backgroundColor")
+            page.click("#themeBtn-light")
+            assert page.evaluate("() => document.documentElement.getAttribute('data-theme')") == "light"
+            page.wait_for_function(
+                "(prev) => getComputedStyle(document.body).backgroundColor !== prev",
+                arg=dark_bg,
+                timeout=3000,
+            )
+            light_bg = page.evaluate("() => getComputedStyle(document.body).backgroundColor")
+            assert light_bg != dark_bg
+            page.click("#accentBtn-blue")
+            assert page.evaluate("() => document.documentElement.getAttribute('data-accent')") == "blue"
+            blue_var = page.evaluate("() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toLowerCase()")
+            assert blue_var == "#2165f7"
+            page.reload(wait_until="domcontentloaded")
+            assert page.evaluate("() => document.documentElement.getAttribute('data-theme')") == "light"
+            assert page.evaluate("() => document.documentElement.getAttribute('data-accent')") == "blue"
+            # Restore dark/orange default cleanly
+            page.click("#themeBtn-dark")
+            page.click("#accentBtn-orange")
+            assert page.evaluate("() => document.documentElement.getAttribute('data-theme')") == "dark"
+
             page.goto(f"{live_server_url}/faq", wait_until="domcontentloaded")
             page.fill("#faqSearchInput", "Original")
             first_summary = page.locator("#faqList details:visible summary").first
@@ -181,8 +223,62 @@ def test_playwright_desktop_workflows(live_server_url):
             browser.close()
 
 
+def test_playwright_settings_responsive_theme_and_accent(live_server_url):
+    """Verify Theme Mode, Accent Lighting Tone, #dockThemeToggle, and crisp contrast across desktop & mobile (390px/320px)."""
+    with playwright_sync.sync_playwright() as p:
+        browser = _launch_headless_browser(p)
+        try:
+            # Desktop 1440x900: #dockThemeToggle works & persists
+            ctx_d = browser.new_context(viewport={"width": 1440, "height": 900})
+            page_d = ctx_d.new_page()
+            page_d.goto(f"{live_server_url}/downloader", wait_until="load")
+            dock_btn = page_d.locator("#dockThemeToggle")
+            assert dock_btn.is_visible()
+            initial_theme = page_d.get_attribute("html", "data-theme") or "dark"
+            dock_btn.click()
+            toggled_theme = page_d.get_attribute("html", "data-theme")
+            assert toggled_theme != initial_theme
+            page_d.reload(wait_until="domcontentloaded")
+            assert page_d.get_attribute("html", "data-theme") == toggled_theme
+            ctx_d.close()
+
+            # Mobile 390x844 and narrow 320x700: Settings theme/accent controls & readability
+            for vp_w, vp_h in [(390, 844), (320, 700)]:
+                ctx_m = browser.new_context(viewport={"width": vp_w, "height": vp_h}, is_mobile=True, has_touch=True)
+                page_m = ctx_m.new_page()
+                page_m.goto(f"{live_server_url}/settings", wait_until="load")
+
+                page_m.click("#themeBtn-light")
+                page_m.click("#accentBtn-purple")
+                page_m.wait_for_function(
+                    "() => getComputedStyle(document.querySelector('h1')).color === 'rgb(15, 23, 42)'",
+                    timeout=3000,
+                )
+
+                assert page_m.get_attribute("html", "data-theme") == "light"
+                assert page_m.get_attribute("html", "data-accent") == "purple"
+                assert page_m.get_attribute("#themeBtn-light", "aria-pressed") == "true"
+                assert page_m.get_attribute("#accentBtn-purple", "aria-pressed") == "true"
+
+                metrics = page_m.evaluate("""() => ({
+                    scrollWidth: document.documentElement.scrollWidth,
+                    innerWidth: window.innerWidth,
+                    h1Color: getComputedStyle(document.querySelector('h1')).color,
+                    swatchText: getComputedStyle(document.getElementById('accentBtn-purple')).color
+                })""")
+                assert metrics["scrollWidth"] <= metrics["innerWidth"], f"Overflow at {vp_w}px: {metrics}"
+                assert metrics["h1Color"] == "rgb(15, 23, 42)", f"Light heading contrast broken: {metrics}"
+                assert metrics["swatchText"] == "rgb(255, 255, 255)", f"Swatch checkmark color broken: {metrics}"
+
+                page_m.click("#themeBtn-system")
+                assert page_m.get_attribute("#themeBtn-system", "aria-pressed") == "true"
+                ctx_m.close()
+        finally:
+            browser.close()
+
+
 def test_playwright_mobile_layout_and_zero_errors(live_server_url):
-    routes = ["/", "/downloader", "/auto-clip", "/auto-clip/editor", "/studio", "/faq", "/terms", "/privacy"]
+    routes = ["/", "/downloader", "/video-trimmer", "/auto-clip", "/auto-clip/editor", "/studio", "/settings", "/faq", "/terms", "/privacy"]
     with playwright_sync.sync_playwright() as p:
         browser = _launch_headless_browser(p)
         context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True)
@@ -198,6 +294,18 @@ def test_playwright_mobile_layout_and_zero_errors(live_server_url):
                 metrics = page.evaluate("() => ({ scrollW: document.documentElement.scrollWidth, innerW: window.innerWidth })")
                 # Allow <= 2px subpixel tolerance on mobile glass glow blurs
                 assert metrics["scrollW"] <= metrics["innerW"] + 2, f"Horizontal overflow on mobile {route}: {metrics}"
+
+            # Check /downloader URL bar buttons stay inside 390px viewport and bottom nav labels don't truncate
+            page.goto(f"{live_server_url}/downloader", wait_until="domcontentloaded")
+            inspect_box = page.locator("#inspectBtn").bounding_box()
+            assert inspect_box and (inspect_box["x"] + inspect_box["width"]) <= 390, f"Inspect button overflows mobile viewport: {inspect_box}"
+            nav_trunc = page.evaluate("""() => Array.from(document.querySelectorAll('.dock-label')).filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.textContent)""")
+            assert nav_trunc == [], f"Bottom dock labels truncated on mobile: {nav_trunc}"
+
+            # Check /video-trimmer quick fetch button fits within 390px viewport
+            page.goto(f"{live_server_url}/video-trimmer", wait_until="domcontentloaded")
+            fetch_box = page.locator("#quickVideoFetchBtn").bounding_box()
+            assert fetch_box and (fetch_box["x"] + fetch_box["width"]) <= 390, f"Fetch Video button overflows mobile viewport: {fetch_box}"
 
             assert page_errors == [], f"Uncaught page errors on mobile: {page_errors}"
         finally:

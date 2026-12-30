@@ -70,7 +70,7 @@
           type="url"
           id="quickAudioUrlInput"
           placeholder="Paste YouTube or audio link (https://youtu.be/...)"
-          class="w-full h-12 pl-5 pr-28 rounded-full bg-[#12131a] border border-white/10 hover:border-white/20 focus:border-[#ff5a1f]/60 text-xs sm:text-sm text-white placeholder:text-[#8B8D98] outline-none shadow-lg transition-all"
+          class="w-full h-12 pl-5 pr-36 sm:pr-44 rounded-full bg-[#12131a] border border-white/10 hover:border-white/20 focus:border-[#ff5a1f]/60 text-xs sm:text-sm text-white placeholder:text-[#8B8D98] outline-none shadow-lg transition-all"
         />
         <div class="absolute right-1.5 top-1.5 bottom-1.5 flex items-center gap-1">
           <button
@@ -94,13 +94,13 @@
       </div>
 
       <!-- Active Track Lozenge Bar & Import Options -->
-      <div class="flex items-center justify-between px-3 py-1 text-xs text-[#8B8D98]">
-        <div class="flex items-center gap-2 min-w-0">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-1 text-xs text-[#8B8D98]">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0 flex-1">
           <span class="text-[10px] font-bold text-[#ff5a1f] uppercase tracking-wider shrink-0">Audio Track:</span>
           <span id="workspaceSongTitle" class="font-semibold text-white truncate max-w-[200px] sm:max-w-xs">
             Studio Demo Track.mp3
           </span>
-          <span class="text-white/20">·</span>
+          <span class="text-white/20 hidden sm:inline">·</span>
           <span id="workspaceSongMeta" class="text-[10px] font-mono shrink-0">
             MP3 · 320 kbps · 00:30
           </span>
@@ -1085,7 +1085,7 @@
   </div>
 </div>
 
-<script src="/static/js/studio.js?v=20261230"></script>
+<script src="/static/js/studio.js?v=20261231"></script>
 <script>
 // UI CONTROLLER & EVENT WIREUP
 (function() {

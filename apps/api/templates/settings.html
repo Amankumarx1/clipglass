@@ -2,86 +2,118 @@
 
 {% block title %}Settings & Preferences — ClipGlass{% endblock %}
 
+{% block head %}
+<style>
+  @media (min-width: 768px) {
+    #resButtonGroup .pref-btn {
+      padding: 0.3rem 0.6rem !important;
+      font-size: 11px !important;
+    }
+  }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="w-full max-w-4xl mx-auto flex flex-col gap-6 py-4">
+<div class="w-full max-w-4xl mx-auto flex flex-col gap-5 sm:gap-6 py-2 sm:py-4">
   <!-- Header -->
-  <div class="flex items-center gap-3 pb-2 border-b border-white/10">
-    <div class="w-9 h-9 rounded-2xl bg-white/5 border border-white/10 text-slate-300 flex items-center justify-center font-bold">
-      ⚙
-    </div>
-    <div>
-      <h1 class="font-extrabold text-2xl sm:text-3xl text-white tracking-tight">Settings & Preferences</h1>
-      <p class="text-xs text-slate-400 mt-0.5">Configure appearance, download defaults, audio normalization, and privacy options.</p>
+  <div class="flex items-center justify-between gap-3 pb-3 border-b border-white/10 flex-wrap">
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-9 h-9 rounded-2xl bg-white/5 border border-white/10 text-slate-300 flex items-center justify-center font-bold shrink-0">
+        ⚙
+      </div>
+      <div class="min-w-0">
+        <h1 class="font-extrabold text-xl sm:text-3xl text-white tracking-tight">Settings &amp; Preferences</h1>
+        <p class="text-xs text-slate-400 mt-0.5">Configure appearance, lighting tone, download defaults, and privacy options.</p>
+      </div>
     </div>
   </div>
 
   <!-- Appearance Card -->
-  <div class="capsule-surface rounded-3xl p-6 sm:p-7 border border-white/10 shadow-xl flex flex-col gap-5">
+  <div class="capsule-surface rounded-2xl sm:rounded-3xl p-4 sm:p-7 border border-white/10 shadow-xl flex flex-col gap-4 sm:gap-5">
     <span class="text-[10px] font-bold uppercase text-slate-400 tracking-widest">Appearance &amp; Audio Feedback</span>
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-      <div class="p-4 rounded-2xl bg-[#101113]/70 border border-white/5 flex items-center justify-between">
-        <div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="p-4 rounded-2xl bg-[#101113]/70 border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="min-w-0">
           <h4 class="font-bold text-xs text-white">Theme Mode</h4>
-          <p id="themeStatusText" class="text-[11px] text-slate-400 mt-0.5">Cinematic Dark (Locked)</p>
+          <p id="themeStatusText" class="text-[11px] text-slate-400 mt-0.5">Obsidian Dark Mode</p>
         </div>
-        <div class="flex items-center gap-1.5 p-1 rounded-full bg-white/5 border border-white/10">
-          <span class="px-3.5 py-1 rounded-full text-xs font-bold bg-[#ff5a1f]/25 text-[#ff5a1f] border border-[#ff5a1f]/40 shadow-sm flex items-center gap-1.5">
-            <span>🌙</span>
-            <span>Dark</span>
-          </span>
+        <div class="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 rounded-full bg-white/5 border border-white/10 w-full sm:w-auto shrink-0">
+          <button type="button" onclick="setAppTheme('dark')" id="themeBtn-dark" aria-pressed="true"
+            class="px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-bold transition-all text-slate-400 hover:text-white flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer">
+            <span>🌙</span><span>Dark</span>
+          </button>
+          <button type="button" onclick="setAppTheme('light')" id="themeBtn-light" aria-pressed="false"
+            class="px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-bold transition-all text-slate-400 hover:text-white flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer">
+            <span>☀️</span><span>Light</span>
+          </button>
+          <button type="button" onclick="setAppTheme('system')" id="themeBtn-system" aria-pressed="false"
+            class="px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-bold transition-all text-slate-400 hover:text-white flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer">
+            <span>🖥</span><span>Auto</span>
+          </button>
         </div>
       </div>
 
-      <div class="p-4 rounded-2xl bg-[#0e0f16]/90 border border-white/5 flex items-center justify-between">
-        <div>
+      <div class="p-4 rounded-2xl bg-[#0e0f16]/90 border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="min-w-0">
           <h4 class="font-bold text-xs text-white">Sensory Sound Effects</h4>
           <p id="soundStatusText" class="text-[11px] text-slate-400 mt-0.5">Glass pops, ticks &amp; chimes</p>
         </div>
-        <div class="flex items-center gap-1.5 p-1 rounded-full bg-white/5 border border-white/10">
-          <button type="button" onclick="setSoundSetting(true)" id="soundBtn-on" class="px-3.5 py-1 rounded-full text-xs font-bold transition-all text-slate-400 hover:text-white">🔊 On</button>
-          <button type="button" onclick="setSoundSetting(false)" id="soundBtn-off" class="px-3.5 py-1 rounded-full text-xs font-bold transition-all text-slate-400 hover:text-white">🔇 Mute</button>
+        <div class="grid grid-cols-2 sm:inline-flex items-center gap-1.5 p-1 rounded-full bg-white/5 border border-white/10 w-full sm:w-auto shrink-0">
+          <button type="button" onclick="setSoundSetting(true)" id="soundBtn-on" aria-pressed="true"
+            class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all text-slate-400 hover:text-white flex items-center justify-center whitespace-nowrap cursor-pointer">🔊 On</button>
+          <button type="button" onclick="setSoundSetting(false)" id="soundBtn-off" aria-pressed="false"
+            class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all text-slate-400 hover:text-white flex items-center justify-center whitespace-nowrap cursor-pointer">🔇 Mute</button>
         </div>
       </div>
     </div>
 
     <!-- Accent Color Swatches -->
-    <div class="p-4 rounded-2xl bg-[#0e0f16]/90 border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <div>
-        <h4 class="font-bold text-xs text-white">Accent Lighting Tone</h4>
-        <p class="text-[11px] text-slate-400 mt-0.5">Choose your signature lighting and button glow tone</p>
+    <div class="p-4 rounded-2xl bg-[#0e0f16]/90 border border-white/5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2 flex-wrap">
+          <h4 class="font-bold text-xs text-white">Accent Lighting Tone</h4>
+          <span id="accentStatusBadge" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#ff5a1f]/15 text-[#ff5a1f] border border-[#ff5a1f]/40">Solar Orange</span>
+        </div>
+        <p class="text-[11px] text-slate-400 mt-0.5">Choose your signature lighting, active buttons, and ambient glow tone</p>
       </div>
-      <div class="flex items-center gap-2.5">
-        <button type="button" onclick="setAccentColor('orange')" title="Solar Orange (Default)" class="w-6 h-6 rounded-full bg-[#ff5a1f] border-2 border-white shadow-md hover:scale-110 transition-transform cursor-pointer"></button>
-        <button type="button" onclick="setAccentColor('blue')" title="Royal Blue" class="w-6 h-6 rounded-full bg-[#2165F7] border-2 border-transparent hover:border-white shadow-md hover:scale-110 transition-transform cursor-pointer"></button>
-        <button type="button" onclick="setAccentColor('purple')" title="Cyber Purple" class="w-6 h-6 rounded-full bg-[#8655FF] border-2 border-transparent hover:border-white shadow-md hover:scale-110 transition-transform cursor-pointer"></button>
-        <button type="button" onclick="setAccentColor('cyan')" title="Neon Cyan" class="w-6 h-6 rounded-full bg-[#06B6D4] border-2 border-transparent hover:border-white shadow-md hover:scale-110 transition-transform cursor-pointer"></button>
-        <button type="button" onclick="setAccentColor('pink')" title="Electric Pink" class="w-6 h-6 rounded-full bg-[#FF2E74] border-2 border-transparent hover:border-white shadow-md hover:scale-110 transition-transform cursor-pointer"></button>
-        <button type="button" onclick="setAccentColor('green')" title="Emerald Green" class="w-6 h-6 rounded-full bg-[#10B981] border-2 border-transparent hover:border-white shadow-md hover:scale-110 transition-transform cursor-pointer"></button>
+      <div class="grid grid-cols-3 min-[380px]:flex min-[380px]:flex-wrap items-center justify-items-center gap-2.5 sm:gap-3 shrink-0" role="group" aria-label="Accent Lighting Tone">
+        <button type="button" id="accentBtn-orange" data-accent-swatch="orange" onclick="setAccentColor('orange')" title="Solar Orange (Default)" aria-label="Solar Orange" aria-pressed="true"
+          class="accent-swatch-btn w-8 h-8 rounded-full bg-[#ff5a1f] border-2 border-white shadow-md hover:scale-110 transition-all cursor-pointer flex items-center justify-center text-[11px] font-bold text-white"></button>
+        <button type="button" id="accentBtn-blue" data-accent-swatch="blue" onclick="setAccentColor('blue')" title="Royal Blue" aria-label="Royal Blue" aria-pressed="false"
+          class="accent-swatch-btn w-8 h-8 rounded-full bg-[#2165F7] border-2 border-transparent hover:border-white shadow-md hover:scale-110 transition-all cursor-pointer flex items-center justify-center text-[11px] font-bold text-white"></button>
+        <button type="button" id="accentBtn-purple" data-accent-swatch="purple" onclick="setAccentColor('purple')" title="Cyber Purple" aria-label="Cyber Purple" aria-pressed="false"
+          class="accent-swatch-btn w-8 h-8 rounded-full bg-[#8655FF] border-2 border-transparent hover:border-white shadow-md hover:scale-110 transition-all cursor-pointer flex items-center justify-center text-[11px] font-bold text-white"></button>
+        <button type="button" id="accentBtn-cyan" data-accent-swatch="cyan" onclick="setAccentColor('cyan')" title="Neon Cyan" aria-label="Neon Cyan" aria-pressed="false"
+          class="accent-swatch-btn w-8 h-8 rounded-full bg-[#06B6D4] border-2 border-transparent hover:border-white shadow-md hover:scale-110 transition-all cursor-pointer flex items-center justify-center text-[11px] font-bold text-white"></button>
+        <button type="button" id="accentBtn-pink" data-accent-swatch="pink" onclick="setAccentColor('pink')" title="Electric Pink" aria-label="Electric Pink" aria-pressed="false"
+          class="accent-swatch-btn w-8 h-8 rounded-full bg-[#FF2E74] border-2 border-transparent hover:border-white shadow-md hover:scale-110 transition-all cursor-pointer flex items-center justify-center text-[11px] font-bold text-white"></button>
+        <button type="button" id="accentBtn-green" data-accent-swatch="green" onclick="setAccentColor('green')" title="Emerald Green" aria-label="Emerald Green" aria-pressed="false"
+          class="accent-swatch-btn w-8 h-8 rounded-full bg-[#10B981] border-2 border-transparent hover:border-white shadow-md hover:scale-110 transition-all cursor-pointer flex items-center justify-center text-[11px] font-bold text-white"></button>
       </div>
     </div>
   </div>
 
   <!-- Media Defaults Card -->
-  <div class="capsule-surface rounded-3xl p-6 sm:p-7 border border-white/10 shadow-xl flex flex-col gap-5">
+  <div class="capsule-surface rounded-2xl sm:rounded-3xl p-4 sm:p-7 border border-white/10 shadow-xl flex flex-col gap-4 sm:gap-5">
     <span class="text-[10px] font-bold uppercase text-slate-400 tracking-widest">Media Download Defaults</span>
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
       <!-- Resolution -->
       <div class="p-4 rounded-2xl bg-[#101113]/70 border border-white/5 flex flex-col gap-2">
         <label class="text-[10px] uppercase font-bold text-slate-400 block mb-1">Default Video Quality</label>
         <div class="flex flex-wrap gap-1.5" id="resButtonGroup">
-          <button type="button" onclick="setMediaPref('res', '2160p')" id="res-2160p" class="pref-btn px-3 py-1 rounded-full text-xs font-bold bg-white/5 text-slate-400 border border-white/10 transition-all">4K</button>
-          <button type="button" onclick="setMediaPref('res', '1440p')" id="res-1440p" class="pref-btn px-3 py-1 rounded-full text-xs font-bold bg-white/5 text-slate-400 border border-white/10 transition-all">1440p</button>
-          <button type="button" onclick="setMediaPref('res', '1080p')" id="res-1080p" class="pref-btn px-3 py-1 rounded-full text-xs font-bold bg-white/5 text-slate-400 border border-white/10 transition-all">1080p</button>
-          <button type="button" onclick="setMediaPref('res', '720p')" id="res-720p" class="pref-btn px-3 py-1 rounded-full text-xs font-bold bg-white/5 text-slate-400 border border-white/10 transition-all">720p</button>
+          <button type="button" onclick="setMediaPref('res', '2160p')" id="res-2160p" class="pref-btn px-3 py-1 rounded-full text-xs font-bold bg-white/5 text-slate-400 border border-white/10 transition-all cursor-pointer">4K</button>
+          <button type="button" onclick="setMediaPref('res', '1440p')" id="res-1440p" class="pref-btn px-3 py-1 rounded-full text-xs font-bold bg-white/5 text-slate-400 border border-white/10 transition-all cursor-pointer">1440p</button>
+          <button type="button" onclick="setMediaPref('res', '1080p')" id="res-1080p" class="pref-btn px-3 py-1 rounded-full text-xs font-bold bg-white/5 text-slate-400 border border-white/10 transition-all cursor-pointer">1080p</button>
+          <button type="button" onclick="setMediaPref('res', '720p')" id="res-720p" class="pref-btn px-3 py-1 rounded-full text-xs font-bold bg-white/5 text-slate-400 border border-white/10 transition-all cursor-pointer">720p</button>
         </div>
       </div>
 
       <!-- Container -->
       <div class="p-4 rounded-2xl bg-[#101113]/70 border border-white/5 flex flex-col gap-2">
         <label class="text-[10px] uppercase font-bold text-slate-400 block mb-1">Default Video Format</label>
-        <div class="flex gap-1.5" id="fmtButtonGroup">
-          <button type="button" onclick="setMediaPref('fmt', 'mp4')" id="fmt-mp4" class="pref-btn px-4 py-1 rounded-full text-xs font-bold bg-white/5 text-slate-400 border border-white/10 transition-all">MP4</button>
-          <button type="button" onclick="setMediaPref('fmt', 'webm')" id="fmt-webm" class="pref-btn px-4 py-1 rounded-full text-xs font-bold bg-white/5 text-slate-400 border border-white/10 transition-all">WEBM</button>
+        <div class="flex flex-wrap gap-1.5" id="fmtButtonGroup">
+          <button type="button" onclick="setMediaPref('fmt', 'mp4')" id="fmt-mp4" class="pref-btn px-4 py-1 rounded-full text-xs font-bold bg-white/5 text-slate-400 border border-white/10 transition-all cursor-pointer">MP4</button>
+          <button type="button" onclick="setMediaPref('fmt', 'webm')" id="fmt-webm" class="pref-btn px-4 py-1 rounded-full text-xs font-bold bg-white/5 text-slate-400 border border-white/10 transition-all cursor-pointer">WEBM</button>
         </div>
       </div>
 
@@ -89,16 +121,16 @@
       <div class="p-4 rounded-2xl bg-[#101113]/70 border border-white/5 flex flex-col gap-2">
         <label class="text-[10px] uppercase font-bold text-slate-400 block mb-1">Default Audio Quality</label>
         <div class="flex flex-wrap gap-1.5" id="abrButtonGroup">
-          <button type="button" onclick="setMediaPref('abr', '320k')" id="abr-320k" class="pref-btn px-3 py-1 rounded-full text-xs font-bold bg-white/5 text-slate-400 border border-white/10 transition-all">320k MP3</button>
-          <button type="button" onclick="setMediaPref('abr', 'flac')" id="abr-flac" class="pref-btn px-3 py-1 rounded-full text-xs font-bold bg-white/5 text-slate-400 border border-white/10 transition-all">FLAC</button>
-          <button type="button" onclick="setMediaPref('abr', 'wav')" id="abr-wav" class="pref-btn px-3 py-1 rounded-full text-xs font-bold bg-white/5 text-slate-400 border border-white/10 transition-all">WAV</button>
+          <button type="button" onclick="setMediaPref('abr', '320k')" id="abr-320k" class="pref-btn px-3 py-1 rounded-full text-xs font-bold bg-white/5 text-slate-400 border border-white/10 transition-all cursor-pointer">320k MP3</button>
+          <button type="button" onclick="setMediaPref('abr', 'flac')" id="abr-flac" class="pref-btn px-3 py-1 rounded-full text-xs font-bold bg-white/5 text-slate-400 border border-white/10 transition-all cursor-pointer">FLAC</button>
+          <button type="button" onclick="setMediaPref('abr', 'wav')" id="abr-wav" class="pref-btn px-3 py-1 rounded-full text-xs font-bold bg-white/5 text-slate-400 border border-white/10 transition-all cursor-pointer">WAV</button>
         </div>
       </div>
     </div>
   </div>
 
   <!-- Privacy & Storage Card -->
-  <div class="capsule-surface rounded-3xl p-6 sm:p-7 border border-white/10 shadow-xl flex flex-col gap-4">
+  <div class="capsule-surface rounded-2xl sm:rounded-3xl p-4 sm:p-7 border border-white/10 shadow-xl flex flex-col gap-4">
     <span class="text-[10px] font-bold uppercase text-slate-400 tracking-widest">Privacy &amp; Ephemeral Storage</span>
     <p class="text-xs text-slate-400 leading-relaxed">
       ClipGlass processes media strictly in temporary storage. All converted and downloaded files are unlinked and permanently deleted 15 minutes after completion. No account data, personal identifiers, or search histories are ever sent to third parties.
@@ -119,28 +151,84 @@
 
 {% block scripts %}
 <script>
-  function updateThemeUI(currentTheme) {
-    document.documentElement.classList.add('dark');
-    document.documentElement.dataset.theme = 'dark';
+  const ACCENT_META = {
+    orange: { label: 'Solar Orange', hex: '#ff5a1f' },
+    blue:   { label: 'Royal Blue',   hex: '#2165F7' },
+    purple: { label: 'Cyber Purple', hex: '#8655FF' },
+    cyan:   { label: 'Neon Cyan',    hex: '#06B6D4' },
+    pink:   { label: 'Electric Pink', hex: '#FF2E74' },
+    green:  { label: 'Emerald Green', hex: '#10B981' },
+  };
+
+  function updateThemeUI(prefOverride) {
+    const pref = prefOverride || localStorage.getItem('clipglass_theme') || localStorage.getItem('clipglass-theme') || 'dark';
+    const resolved = document.documentElement.getAttribute('data-theme') || 'dark';
     const statusText = document.getElementById('themeStatusText');
-    if (statusText) statusText.textContent = 'Cinematic Dark (Locked)';
+    if (statusText) {
+      if (pref === 'system') statusText.textContent = `System Auto (${resolved === 'light' ? 'Light' : 'Dark'})`;
+      else if (resolved === 'light') statusText.textContent = 'Frosted Crystal Light';
+      else statusText.textContent = 'Obsidian Dark Mode';
+    }
+    ['dark', 'light', 'system'].forEach(mode => {
+      const btn = document.getElementById(`themeBtn-${mode}`);
+      if (!btn) return;
+      const active = pref === mode;
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      btn.className = active
+        ? 'px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-bold bg-[#ff5a1f] text-white shadow-sm flex items-center justify-center gap-1 whitespace-nowrap transition-all cursor-pointer'
+        : 'px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-bold text-slate-400 hover:text-white flex items-center justify-center gap-1 whitespace-nowrap transition-all cursor-pointer';
+    });
   }
 
   function setAppTheme(theme) {
     if (window.playGlassTick) window.playGlassTick();
-    document.documentElement.classList.add('dark');
-    document.documentElement.dataset.theme = 'dark';
-    localStorage.setItem('clipglass_theme', 'dark');
-    localStorage.setItem('clipglass-theme', 'dark');
-    localStorage.setItem('cg_theme', 'dark');
-    updateThemeUI('dark');
+    const resolved = window.applyClipGlassTheme ? window.applyClipGlassTheme(theme, true) : (theme === 'light' ? 'light' : 'dark');
+    if (!window.applyClipGlassTheme) {
+      document.documentElement.classList.remove('dark', 'light');
+      document.documentElement.classList.add(resolved);
+      document.documentElement.setAttribute('data-theme', resolved);
+      localStorage.setItem('clipglass_theme', theme);
+      localStorage.setItem('clipglass-theme', theme);
+      localStorage.setItem('cg_theme', theme);
+    }
+    updateThemeUI(theme);
+    if (window.showToast) {
+      const label = theme === 'system' ? `Auto (${resolved})` : resolved;
+      window.showToast(`Theme switched to ${label.toUpperCase()}`, 'info');
+    }
+  }
+
+  function updateAccentUI(accentOverride) {
+    const active = accentOverride || document.documentElement.getAttribute('data-accent') || localStorage.getItem('clipglass_accent') || 'orange';
+    const meta = ACCENT_META[active] || ACCENT_META.orange;
+    const badge = document.getElementById('accentStatusBadge');
+    if (badge) badge.textContent = meta.label;
+    Object.keys(ACCENT_META).forEach(key => {
+      const btn = document.getElementById(`accentBtn-${key}`);
+      if (!btn) return;
+      const isSelected = key === active;
+      btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+      btn.innerHTML = isSelected ? '✓' : '';
+      btn.style.outline = isSelected ? `2.5px solid ${ACCENT_META[key].hex}` : 'none';
+      btn.style.outlineOffset = isSelected ? '2px' : '0px';
+      btn.classList.toggle('border-white', isSelected);
+      btn.classList.toggle('border-transparent', !isSelected);
+      btn.classList.toggle('scale-110', isSelected);
+    });
   }
 
   function setAccentColor(accent) {
     if (window.playGlassTick) window.playGlassTick();
-    document.documentElement.setAttribute('data-accent', accent);
-    localStorage.setItem('clipglass_accent', accent);
-    if (window.showToast) window.showToast(`Accent tone set to ${accent.toUpperCase()}`, 'info');
+    const applied = window.applyClipGlassAccent ? window.applyClipGlassAccent(accent, true) : accent;
+    if (!window.applyClipGlassAccent) {
+      document.documentElement.setAttribute('data-accent', applied);
+      localStorage.setItem('clipglass_accent', applied);
+    }
+    updateAccentUI(applied);
+    if (window.showToast) {
+      const label = (ACCENT_META[applied] || {}).label || applied.toUpperCase();
+      window.showToast(`Accent lighting set to ${label}`, 'info');
+    }
   }
 
   function updateSoundUI() {
@@ -149,12 +237,14 @@
     if (status) status.textContent = soundEnabled ? 'Audio feedback: Enabled' : 'Audio feedback: Muted';
     const onBtn = document.getElementById('soundBtn-on');
     const offBtn = document.getElementById('soundBtn-off');
+    if (onBtn) onBtn.setAttribute('aria-pressed', soundEnabled ? 'true' : 'false');
+    if (offBtn) offBtn.setAttribute('aria-pressed', soundEnabled ? 'false' : 'true');
     if (soundEnabled) {
-      if (onBtn) onBtn.className = 'px-3.5 py-1 rounded-full text-xs font-bold bg-[#ff5a1f] text-white shadow-sm';
-      if (offBtn) offBtn.className = 'px-3.5 py-1 rounded-full text-xs font-bold text-slate-400 hover:text-white';
+      if (onBtn) onBtn.className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#ff5a1f] text-white shadow-sm flex items-center justify-center whitespace-nowrap cursor-pointer';
+      if (offBtn) offBtn.className = 'px-3.5 py-1.5 rounded-full text-xs font-bold text-slate-400 hover:text-white flex items-center justify-center whitespace-nowrap cursor-pointer';
     } else {
-      if (offBtn) offBtn.className = 'px-3.5 py-1 rounded-full text-xs font-bold bg-[#ff5a1f] text-white shadow-sm';
-      if (onBtn) onBtn.className = 'px-3.5 py-1 rounded-full text-xs font-bold text-slate-400 hover:text-white';
+      if (offBtn) offBtn.className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#ff5a1f] text-white shadow-sm flex items-center justify-center whitespace-nowrap cursor-pointer';
+      if (onBtn) onBtn.className = 'px-3.5 py-1.5 rounded-full text-xs font-bold text-slate-400 hover:text-white flex items-center justify-center whitespace-nowrap cursor-pointer';
     }
   }
 
@@ -190,27 +280,33 @@
     ['2160p', '1440p', '1080p', '720p'].forEach(r => {
       const b = document.getElementById(`res-${r}`);
       if (b) {
-        b.className = r === res
-          ? 'pref-btn px-3 py-1 rounded-full text-xs font-bold bg-[#ff5a1f] text-white shadow-sm transition-all'
-          : 'pref-btn px-3 py-1 rounded-full text-xs font-bold bg-white/5 text-slate-400 border border-white/10 transition-all';
+        const active = r === res;
+        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        b.className = active
+          ? 'pref-btn px-3 py-1 rounded-full text-xs font-bold bg-[#ff5a1f] text-white shadow-sm transition-all cursor-pointer'
+          : 'pref-btn px-3 py-1 rounded-full text-xs font-bold bg-white/5 text-slate-400 border border-white/10 transition-all cursor-pointer';
       }
     });
 
     ['mp4', 'webm'].forEach(f => {
       const b = document.getElementById(`fmt-${f}`);
       if (b) {
-        b.className = f === fmt
-          ? 'pref-btn px-4 py-1 rounded-full text-xs font-bold bg-[#ff5a1f] text-white shadow-sm transition-all'
-          : 'pref-btn px-4 py-1 rounded-full text-xs font-bold bg-white/5 text-slate-400 border border-white/10 transition-all';
+        const active = f === fmt;
+        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        b.className = active
+          ? 'pref-btn px-4 py-1 rounded-full text-xs font-bold bg-[#ff5a1f] text-white shadow-sm transition-all cursor-pointer'
+          : 'pref-btn px-4 py-1 rounded-full text-xs font-bold bg-white/5 text-slate-400 border border-white/10 transition-all cursor-pointer';
       }
     });
 
     ['320k', 'flac', 'wav'].forEach(a => {
       const b = document.getElementById(`abr-${a}`);
       if (b) {
-        b.className = a === abr
-          ? 'pref-btn px-3 py-1 rounded-full text-xs font-bold bg-[#ff5a1f] text-white shadow-sm transition-all'
-          : 'pref-btn px-3 py-1 rounded-full text-xs font-bold bg-white/5 text-slate-400 border border-white/10 transition-all';
+        const active = a === abr;
+        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        b.className = active
+          ? 'pref-btn px-3 py-1 rounded-full text-xs font-bold bg-[#ff5a1f] text-white shadow-sm transition-all cursor-pointer'
+          : 'pref-btn px-3 py-1 rounded-full text-xs font-bold bg-white/5 text-slate-400 border border-white/10 transition-all cursor-pointer';
       }
     });
   }
@@ -224,9 +320,12 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    updateThemeUI('dark');
+    updateThemeUI();
+    updateAccentUI();
     updateSoundUI();
     highlightPrefButtons();
   });
+  window.addEventListener('clipglass:themechange', () => updateThemeUI());
+  window.addEventListener('clipglass:accentchange', () => updateAccentUI());
 </script>
 {% endblock %}

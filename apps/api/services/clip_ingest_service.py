@@ -3,7 +3,12 @@ import re
 from typing import Dict, Any, List, Optional, Tuple
 import yt_dlp
 from schemas.inspect import FriendlyError
-from services.ytdlp_service import validate_youtube_url, sanitize_filename, SubtitleQuietLogger
+from services.ytdlp_service import (
+    validate_youtube_url,
+    sanitize_filename,
+    SubtitleQuietLogger,
+    build_ytdlp_runtime_opts,
+)
 from app.config import settings
 
 class IngestResult:
@@ -59,6 +64,7 @@ def ingest_video_and_metadata(
     os.makedirs(job_dir, exist_ok=True)
 
     base_opts: Dict[str, Any] = {
+        **build_ytdlp_runtime_opts(),
         "noplaylist": True,
         "quiet": True,
         "no_warnings": True,

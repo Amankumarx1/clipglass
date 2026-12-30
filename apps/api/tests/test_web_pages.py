@@ -145,6 +145,10 @@ def test_settings_page():
     response = client.get("/settings")
     assert response.status_code == 200
     assert "Settings &amp; Preferences" in response.text or "Settings & Preferences" in response.text
+    assert "themeBtn-dark" in response.text
+    assert "themeBtn-light" in response.text
+    assert "themeBtn-system" in response.text
+    assert "accentBtn-blue" in response.text
     assert "soundBtn-on" in response.text
     assert "soundBtn-off" in response.text
     assert "res-1080p" in response.text

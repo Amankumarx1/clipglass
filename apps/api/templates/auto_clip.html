@@ -111,7 +111,7 @@
     </div>
 
     <!-- Clipping Options Matrix -->
-    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 pt-2 border-t border-white/[0.08]">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 pt-2 border-t border-white/[0.08]">
       <!-- Target Duration -->
       <div>
         <label class="text-[10px] uppercase font-semibold text-[#8B8D98] tracking-wider block mb-1.5">Clip Length</label>
@@ -1065,13 +1065,17 @@
     }
 
     // 5. Reveal Overlay with Zoom Effect
-    overlay.classList.add('active');
+    overlay.classList.remove('opacity-0', 'pointer-events-none');
+    overlay.classList.add('active', 'opacity-100', 'pointer-events-auto');
   }
 
   function closeSelectionZoomOverlay() {
     if (window.playGlassTick) window.playGlassTick();
     const overlay = document.getElementById('selectionZoomOverlay');
-    if (overlay) overlay.classList.remove('active');
+    if (overlay) {
+      overlay.classList.remove('active', 'opacity-100', 'pointer-events-auto');
+      overlay.classList.add('opacity-0', 'pointer-events-none');
+    }
   }
 
   function handleZoomOverlayBackdropClick(event) {

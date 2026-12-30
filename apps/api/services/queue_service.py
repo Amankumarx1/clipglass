@@ -1,5 +1,6 @@
 import asyncio
 import os
+import subprocess
 import time
 import uuid
 import shutil
@@ -9,7 +10,12 @@ from datetime import datetime, timezone, timedelta
 import yt_dlp
 from schemas.jobs import JobCreateRequest, JobEventData
 from schemas.inspect import FriendlyError
-from services.ytdlp_service import sanitize_filename, map_ytdlp_error, validate_youtube_url
+from services.ytdlp_service import (
+    sanitize_filename,
+    map_ytdlp_error,
+    validate_youtube_url,
+    build_ytdlp_runtime_opts,
+)
 from services.creative_fx_service import apply_post_processing_fx
 from services.process_registry import terminate_job_processes
 from services.redis_store import save_job_snapshot
@@ -220,6 +226,7 @@ class JobManager:
         outtmpl = os.path.join(record.job_dir, "%(title).100s.%(ext)s")
 
         ydl_opts: Dict[str, Any] = {
+            **build_ytdlp_runtime_opts(),
             "outtmpl": outtmpl,
             "noplaylist": True,
             "restrictfilenames": True,
@@ -265,6 +272,12 @@ class JobManager:
 
         postprocessor_args: list[str] = []
 
+        # Track trim fallback state if remote ffmpeg range request hits 403
+        trim_s_sec: Optional[float] = None
+        trim_e_sec: Optional[float] = None
+        trim_op: str = "trim"
+        used_download_ranges = False
+
         # 1. Frame-accurate Segment Trimming, Section Removing & Splitting
         if req.trim and req.trim.enabled:
             def parse_sec(t_str: Optional[str]) -> Optional[float]:
@@ -280,20 +293,22 @@ class JobManager:
                 except Exception:
                     return None
 
-            s_sec = parse_sec(req.trim.startTime) or 0.0
-            e_sec = parse_sec(req.trim.endTime)
-            op = getattr(req.trim, 'operation', 'trim') or 'trim'
+            trim_s_sec = parse_sec(req.trim.startTime) or 0.0
+            trim_e_sec = parse_sec(req.trim.endTime)
+            trim_op = getattr(req.trim, 'operation', 'trim') or 'trim'
 
-            if op == "remove" and e_sec is not None and e_sec > s_sec:
+            if trim_op == "remove" and trim_e_sec is not None and trim_e_sec > trim_s_sec:
                 try:
-                    ydl_opts["download_ranges"] = yt_dlp.utils.download_range_func(None, [(0, s_sec), (e_sec, 999999)])
+                    ydl_opts["download_ranges"] = yt_dlp.utils.download_range_func(None, [(0, trim_s_sec), (trim_e_sec, 999999)])
                     ydl_opts["force_keyframes_at_cuts"] = True
+                    used_download_ranges = True
                 except Exception:
                     pass
-            elif e_sec is not None and e_sec > s_sec:
+            elif trim_e_sec is not None and trim_e_sec > trim_s_sec:
                 try:
-                    ydl_opts["download_ranges"] = yt_dlp.utils.download_range_func(None, [(s_sec, e_sec)])
+                    ydl_opts["download_ranges"] = yt_dlp.utils.download_range_func(None, [(trim_s_sec, trim_e_sec)])
                     ydl_opts["force_keyframes_at_cuts"] = True
+                    used_download_ranges = True
                 except Exception:
                     if req.trim.startTime:
                         postprocessor_args.extend(["-ss", str(req.trim.startTime)])
@@ -382,11 +397,22 @@ class JobManager:
             ydl_opts["postprocessors"] = postprocessors
 
         try:
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                info = ydl.extract_info(canonical_url, download=True)
-                if not info:
-                    raise Exception("Unable to extract video streams.")
+            need_local_post_trim = False
+            try:
+                with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                    info = ydl.extract_info(canonical_url, download=True)
+            except Exception:
+                if not used_download_ranges or record.cancelled:
+                    raise
+                # Fallback: CDN edge rejected external ffmpeg range fetch (e.g. 403); fetch via native HTTPS then trim locally
+                fallback_opts = dict(ydl_opts)
+                fallback_opts.pop("download_ranges", None)
+                fallback_opts.pop("force_keyframes_at_cuts", None)
+                need_local_post_trim = True
+                with yt_dlp.YoutubeDL(fallback_opts) as ydl:
+                    info = ydl.extract_info(canonical_url, download=True)
 
+            if info is not None:
                 all_files = [
                     f for f in os.listdir(record.job_dir)
                     if os.path.isfile(os.path.join(record.job_dir, f)) and not f.endswith((".part", ".ytdl", ".temp"))
@@ -399,6 +425,37 @@ class JobManager:
 
                 chosen_file = max(media_files, key=lambda f: os.path.getsize(os.path.join(record.job_dir, f)))
                 file_path = os.path.join(record.job_dir, chosen_file)
+
+                if need_local_post_trim and trim_s_sec is not None and trim_e_sec is not None and trim_e_sec > trim_s_sec and trim_op == "trim":
+                    record.state = "trimming"
+                    record.percent = 96.5
+                    record.emit_update()
+                    trimmed_tmp = os.path.join(record.job_dir, f"trimmed_{chosen_file}")
+                    trim_cmd = [
+                        "ffmpeg", "-y",
+                        "-ss", f"{trim_s_sec:.3f}",
+                        "-to", f"{trim_e_sec:.3f}",
+                        "-i", file_path,
+                        "-c", "copy",
+                        trimmed_tmp,
+                    ]
+                    trim_proc = subprocess.run(trim_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=180)
+                    if trim_proc.returncode != 0 or not os.path.exists(trimmed_tmp) or os.path.getsize(trimmed_tmp) <= 512:
+                        encode_cmd = [
+                            "ffmpeg", "-y",
+                            "-ss", f"{trim_s_sec:.3f}",
+                            "-to", f"{trim_e_sec:.3f}",
+                            "-i", file_path,
+                            trimmed_tmp,
+                        ]
+                        trim_proc = subprocess.run(encode_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=180)
+                    if trim_proc.returncode == 0 and os.path.exists(trimmed_tmp) and os.path.getsize(trimmed_tmp) > 512:
+                        os.remove(file_path)
+                        os.rename(trimmed_tmp, file_path)
+            else:
+                raise Exception("Unable to extract video streams.")
+
+            if True:
 
                 ext = chosen_file.split(".")[-1]
                 custom_name = sanitize_filename(req.filename) if req.filename else sanitize_filename(info.get("title", "clipglass"))

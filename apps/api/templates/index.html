@@ -1,10 +1,26 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark" data-theme="dark" data-accent="orange">
 
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ClipGlass – Download in seconds</title>
+  <script>
+    (function() {
+      try {
+        var prefTheme = localStorage.getItem('clipglass_theme') || localStorage.getItem('clipglass-theme') || localStorage.getItem('cg_theme') || 'dark';
+        var resolved = prefTheme === 'system'
+          ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+          : (prefTheme === 'light' ? 'light' : 'dark');
+        document.documentElement.setAttribute('data-theme', resolved);
+        document.documentElement.setAttribute('data-theme-pref', prefTheme);
+        document.documentElement.classList.remove('dark', 'light');
+        document.documentElement.classList.add(resolved);
+        var savedAccent = localStorage.getItem('clipglass_accent') || 'orange';
+        document.documentElement.setAttribute('data-accent', savedAccent);
+      } catch (e) {}
+    })();
+  </script>
   <meta name="keywords"
     content="paste a link. pick a quality. done. clipglass youtube downloader audio studio video trimmer">
   <meta name="description"
@@ -14,7 +30,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,300;0,400;0,500;0,600;0,700;1,700&family=Space+Grotesk:wght@500;600;700;800&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/liquid-glass.css?v=20261230">
+  <link rel="stylesheet" href="/static/css/liquid-glass.css?v=20261231">
   <script>
     window.playGlassTick = window.playGlassTick || function() {};
     window.playGlassPop = window.playGlassPop || function() {};
@@ -31,6 +47,72 @@
       --blue-btn: #1f66ff;
       --line: rgba(255, 255, 255, .07);
       --mut: #9a9ca8;
+    }
+
+    /* Light Theme & Dynamic Accent Overrides for Landing Page */
+    :root[data-accent]:not([data-accent="orange"]) {
+      --orange: var(--accent);
+      --orange-glow: rgba(var(--accent-rgb), 0.45);
+      --red-cta: var(--accent-2);
+    }
+    :root[data-accent]:not([data-accent="orange"]) .stage {
+      background:
+        radial-gradient(ellipse 70% 6% at 50% 100%, rgba(var(--accent-rgb), .42) 0%, transparent 70%),
+        radial-gradient(circle 650px at 35% 48%, rgba(var(--accent-rgb), .12), transparent 60%),
+        radial-gradient(circle 900px at 50% 50%, #151722 0%, #0d0e14 55%, #08090d 100%);
+    }
+    :root[data-accent]:not([data-accent="orange"]) .glass-plate {
+      border-color: rgba(var(--accent-rgb), .28);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, .7), inset 0 0 25px rgba(var(--accent-rgb), .12);
+    }
+    :root[data-accent]:not([data-accent="orange"]) .kw-tag,
+    :root[data-accent]:not([data-accent="orange"]) .hero-title .line-orange {
+      color: var(--accent);
+      text-shadow: 0 0 28px rgba(var(--accent-rgb), .45);
+    }
+    :root[data-accent]:not([data-accent="orange"]) .kw-word.kw-grad {
+      background: var(--grad-primary);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    :root[data-theme="light"] {
+      --bg: #eef2ff;
+      --panel: rgba(255, 255, 255, 0.86);
+      --line: rgba(15, 23, 42, 0.11);
+      --mut: #475569;
+    }
+    :root[data-theme="light"] body {
+      color: #0f172a;
+    }
+    /* Keep 3D WebGL stage typography luminous over the obsidian headphone scene */
+    :root[data-theme="light"] .stage .kw-word:not(.kw-grad),
+    :root[data-theme="light"] .stage .line-white,
+    :root[data-theme="light"] .stage .hero-title .line-white {
+      color: #ffffff;
+    }
+    :root[data-theme="light"] .stage .kw-sub,
+    :root[data-theme="light"] .stage .hero-sub {
+      color: #b4b6c4;
+    }
+    :root[data-theme="light"] .sec h2,
+    :root[data-theme="light"] .cd h3,
+    :root[data-theme="light"] .lb input,
+    :root[data-theme="light"] .step h3 {
+      color: #0f172a;
+    }
+    :root[data-theme="light"] .cd,
+    :root[data-theme="light"] .lb,
+    :root[data-theme="light"] .step {
+      background: rgba(255, 255, 255, 0.82);
+      border-color: rgba(15, 23, 42, 0.1);
+    }
+    :root[data-theme="light"] #sessionHistoryDrawer .cg-drawer-panel {
+      background: rgba(255, 255, 255, 0.96);
+      border-left-color: rgba(15, 23, 42, 0.12);
+    }
+    :root[data-theme="light"] #sessionHistoryDrawer .cg-drawer-title {
+      color: #0f172a;
     }
 
     * {
@@ -1444,7 +1526,13 @@
       </a>
     </nav>
 
-    <!-- Equalizer Widget at bottom of dock (triggers session history / telemetry) -->
+    <!-- Theme Toggle + Equalizer Widget at bottom of dock -->
+    <div class="dock-theme-wrap">
+      <button type="button" id="dockThemeToggle" data-theme-toggle onclick="playGlassTick(); toggleClipGlassTheme()" title="Switch Light / Dark Theme" aria-label="Switch Theme"
+        class="dock-theme-btn">
+        <span data-theme-icon>🌙</span>
+      </button>
+    </div>
     <button type="button" class="dock-equalizer" id="dockEq" onclick="playGlassTick(); toggleSessionDrawer()" title="Audio Telemetry & Session History" aria-label="Audio Session">
       <div class="eq-bars">
         <span class="b1"></span><span class="b2"></span><span class="b3"></span><span class="b4"></span>
@@ -2551,8 +2639,8 @@
     </div>
   </div>
 
-  <script src="/static/js/navbar.js?v=20261230"></script>
-  <script src="/static/js/app.js?v=20261230"></script>
+  <script src="/static/js/navbar.js?v=20261231"></script>
+  <script src="/static/js/app.js?v=20261231"></script>
 </body>
 
 </html>

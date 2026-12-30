@@ -1,9 +1,10 @@
 # Dockerfile.vercel - Vercel Container Function runtime for ClipGlass (FastAPI + FFmpeg + yt-dlp)
 FROM python:3.13-slim-bookworm
 
-# Install ffmpeg/ffprobe, OpenCV runtime libs, CA certs, and curl
+# Install ffmpeg/ffprobe, nodejs (yt-dlp EJS challenge solver), OpenCV runtime libs, CA certs, and curl
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
+    nodejs \
     fonts-liberation \
     fonts-dejavu-core \
     fonts-noto-color-emoji \

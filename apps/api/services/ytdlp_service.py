@@ -1,4 +1,5 @@
 import re
+import shutil
 import urllib.parse
 import socket
 import ipaddress
@@ -6,6 +7,39 @@ from typing import Dict, Any, List, Optional, Tuple
 import yt_dlp
 from schemas.inspect import InspectResponse, VideoStreamHeight, AudioStreamInfo, SubtitleInfo, ChapterInfo, FriendlyError
 from app.config import settings
+
+
+def _has_ipv4_connectivity() -> bool:
+    """Return True if an IPv4 outbound socket can be bound (avoids IPv6/IPv4 mismatch on YouTube ip= tokens)."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.bind(("0.0.0.0", 0))
+            return True
+    except OSError:
+        return False
+
+
+def build_ytdlp_runtime_opts() -> Dict[str, Any]:
+    """
+    Build runtime options for yt-dlp so YouTube EJS signature challenges and
+    player retries work reliably across local Windows, Linux Docker, and Vercel containers.
+    """
+    runtimes: Dict[str, Dict[str, str]] = {}
+    for key, binary in (("deno", "deno"), ("node", "node"), ("bun", "bun"), ("qjs", "qjs")):
+        exe_path = shutil.which(binary)
+        if exe_path:
+            runtimes[key] = {"path": exe_path}
+
+    opts: Dict[str, Any] = {
+        "retries": 3,
+        "fragment_retries": 3,
+        "extractor_retries": 2,
+    }
+    if not settings.YOUTUBE_PROXY and _has_ipv4_connectivity():
+        opts["source_address"] = "0.0.0.0"
+    if runtimes:
+        opts["js_runtimes"] = runtimes
+    return opts
 
 ALLOWED_HOSTS = {
     "youtube.com",
@@ -100,6 +134,11 @@ FRIENDLY_ERRORS: Dict[str, Dict[str, str]] = {
         "title": "Extractor Upstream Notice",
         "explanation": "YouTube recently altered internal player parameters, affecting this stream.",
         "suggestedAction": "Try again shortly. Our automated yt-dlp updater runs continuously."
+    },
+    "bot-blocked": {
+        "title": "Worker Verification Required",
+        "explanation": "YouTube temporarily requested verification for our cloud worker IP.",
+        "suggestedAction": "Try another format, enable Trim Segment, or try again shortly."
     }
 }
 
@@ -257,7 +296,9 @@ def map_ytdlp_error(error_str: str) -> FriendlyError:
         return FriendlyError(code="too-long", **FRIENDLY_ERRORS["too-long"])
     if "http error 429" in lower or "rate-limit" in lower or "too many requests" in lower:
         return FriendlyError(code="rate-limited", **FRIENDLY_ERRORS["rate-limited"])
-    
+    if "not a bot" in lower or "sign in to confirm" in lower:
+        return FriendlyError(code="bot-blocked", **FRIENDLY_ERRORS["bot-blocked"])
+
     return FriendlyError(code="upstream-changed", **FRIENDLY_ERRORS["upstream-changed"])
 
 def inspect_video(url: str) -> Tuple[Optional[InspectResponse], Optional[FriendlyError]]:
@@ -266,6 +307,7 @@ def inspect_video(url: str) -> Tuple[Optional[InspectResponse], Optional[Friendl
         return None, err
 
     ydl_opts: Dict[str, Any] = {
+        **build_ytdlp_runtime_opts(),
         "noplaylist": True,
         "quiet": True,
         "no_warnings": True,
@@ -402,14 +444,42 @@ def inspect_video(url: str) -> Tuple[Optional[InspectResponse], Optional[Friendl
             ]
 
             subtitles: List[SubtitleInfo] = []
-            sub_dict = info.get("subtitles", {})
-            auto_sub_dict = info.get("automatic_captions", {})
-            all_subs = {**sub_dict, **auto_sub_dict}
-            for code, data in list(all_subs.items())[:12]:
+            seen_langs = set()
+            sub_dict = info.get("subtitles") or {}
+            auto_sub_dict = info.get("automatic_captions") or {}
+            video_lang = (info.get("language") or "").strip()
+
+            def _add_sub(code: str, data: Any) -> None:
+                if not code or code in seen_langs or code == "live_chat":
+                    return
                 name = code.upper()
-                if isinstance(data, list) and len(data) > 0 and "name" in data[0]:
+                if isinstance(data, list) and len(data) > 0 and isinstance(data[0], dict) and data[0].get("name"):
                     name = data[0]["name"]
+                seen_langs.add(code)
                 subtitles.append(SubtitleInfo(lang=code, name=name))
+
+            # 1. Creator-uploaded manual subtitles always come first
+            for code, data in sub_dict.items():
+                _add_sub(code, data)
+
+            # 2. Original/non-translated automatic ASR tracks (no tlang= parameter; these download reliably)
+            for code, data in auto_sub_dict.items():
+                if isinstance(data, list) and data and isinstance(data[0], dict):
+                    track_url = str(data[0].get("url") or "")
+                    if code.endswith("-orig") or code == video_lang or (track_url and "tlang=" not in track_url):
+                        _add_sub(code, data)
+
+            # 3. Prioritize primary spoken languages before alphabetical tail (avoid ab/aa hiding en/hi)
+            priority_codes = [c for c in [video_lang, "en", "en-US", "en-GB", "hi", "es", "fr", "de", "pt", "ja", "ko", "ar", "ru", "zh-Hans", "zh-Hant"] if c]
+            for code in priority_codes:
+                if code in auto_sub_dict:
+                    _add_sub(code, auto_sub_dict[code])
+
+            for code, data in auto_sub_dict.items():
+                if len(subtitles) >= 24:
+                    break
+                _add_sub(code, data)
+            subtitles = subtitles[:24]
 
             chapters_list: List[ChapterInfo] = []
             raw_chapters = info.get("chapters") or []
@@ -463,6 +533,7 @@ def extract_subtitles_text(url: str, lang: str = "en", fmt: str = "srt") -> Tupl
     with tempfile.TemporaryDirectory() as temp_dir:
         out_tmpl = os.path.join(temp_dir, "%(title)s.%(ext)s")
         ydl_opts = {
+            **build_ytdlp_runtime_opts(),
             "skip_download": True,
             "writesubtitles": True,
             "writeautomaticsub": True,
