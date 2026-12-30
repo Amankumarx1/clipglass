@@ -1,6 +1,7 @@
 import os
 import json
 import re
+import tempfile
 from typing import List, Optional, Tuple
 from schemas.clip import TranscriptWord, TranscriptSentence
 from app.config import settings
@@ -138,10 +139,15 @@ def transcribe_audio_whisper(audio_path: str) -> List[TranscriptSentence]:
     sentences: List[TranscriptSentence] = []
     try:
         from faster_whisper import WhisperModel
+        is_vercel = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"))
+        model_name = "tiny" if (is_vercel and settings.WHISPER_MODEL == "base") else settings.WHISPER_MODEL
+        cache_dir = os.path.join(tempfile.gettempdir(), "whisper_models")
+        os.makedirs(cache_dir, exist_ok=True)
         model = WhisperModel(
-            settings.WHISPER_MODEL,
+            model_name,
             device=settings.WHISPER_DEVICE,
-            compute_type=settings.WHISPER_COMPUTE_TYPE
+            compute_type=settings.WHISPER_COMPUTE_TYPE,
+            download_root=cache_dir,
         )
         segments, _ = model.transcribe(audio_path, word_timestamps=True, beam_size=1)
         for seg in segments:

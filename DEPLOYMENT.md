@@ -35,7 +35,7 @@ Edit `.env` and configure your domain and email:
 DOMAIN=clipglass.yourdomain.com
 ACME_EMAIL=admin@yourdomain.com
 ALLOWED_ORIGINS=https://clipglass.yourdomain.com
-WORKERS=4
+WORKERS=1
 ```
 
 ### 3. Launch with Automated Script
@@ -96,7 +96,7 @@ Environment="PATH=/var/www/clipglass/apps/api/venv/bin:/usr/bin"
 Environment="PYTHONPATH=/var/www/clipglass/apps/api"
 Environment="ENVIRONMENT=production"
 Environment="TEMP_STORAGE_DIR=/tmp/clipglass_downloads"
-ExecStart=/var/www/clipglass/apps/api/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 4 --proxy-headers --forwarded-allow-ips "*"
+ExecStart=/var/www/clipglass/apps/api/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips "*"
 Restart=always
 RestartSec=3
 
@@ -166,13 +166,35 @@ sudo certbot --nginx -d clipglass.yourdomain.com
 
 ---
 
+## ▲ Option 4: Vercel Deployment (Container Function + Fluid Compute)
+
+ClipGlass ships with `Dockerfile.vercel`, `vercel.json` (`fluid: true`), `.vercelignore`, and `.dockerignore` at the repository root so Vercel deploys the full FastAPI + FFmpeg + yt-dlp engine as an OCI container-image Function:
+
+```bash
+npm i -g vercel
+vercel login
+vercel link
+vercel --prod
+```
+
+1. **Port & Runtime**: `Dockerfile.vercel` installs `ffmpeg` on `python:3.13-slim-bookworm` and runs Uvicorn on `${PORT:-80}` with `--workers 1` and `TEMP_STORAGE_DIR=/tmp/clipglass_downloads`.
+2. **Environment Variables** (configure in Vercel Dashboard or `vercel env add`):
+   - Optional AI scoring: `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, or `HUGGINGFACE_API_KEY`
+   - Optional YouTube extraction helpers: `YOUTUBE_PROXY`, `YOUTUBE_COOKIES_FILE`
+3. **Platform Limits to Know**:
+   - **Execution Duration**: **300s (5 min)** max on Hobby; up to **800s** (and **1800s** beta) on Pro/Enterprise. Keep `clipCount` and video trimming concise on Hobby.
+   - **Upload Body Limit**: Direct multipart uploads (`/api/v1/jobs/trim-upload`, `/api/clip/upload`) are capped at **4.5 MB** by Vercel Function ingress. YouTube URL workflows send lightweight JSON payloads and stream media outputs cleanly via chunked transfer / HTTP `206` Range requests.
+   - **Per-Container Ephemeral State**: `JobManager`, `ClipJobManager`, and `/tmp/clipglass_downloads` live in memory/ephemeral `/tmp` per active container instance and reset when instances scale down or recycle.
+
+---
+
 ## ⚙️ Environment Variables Reference
 
 | Variable | Default | Purpose |
 | :--- | :--- | :--- |
 | `ENVIRONMENT` | `development` | Set to `production` for strict HSTS, caching, and security headers |
 | `PORT` | `8000` | Port for the HTTP application server |
-| `WORKERS` | `2` | Number of Uvicorn worker processes (recommend: `2 * vCPU`) |
+| `WORKERS` | `1` | Must remain `1` while job state, SSE queues, and IP rate limits live in-memory |
 | `ALLOWED_ORIGINS` | `http://localhost:3000` | Comma-separated list of allowed CORS domains |
 | `MAX_DURATION_SECONDS` | `10800` (3 hours) | Maximum allowed media source length |
 | `MAX_FILE_SIZE_BYTES` | `2147483648` (2 GB) | Hard ceiling on single-job output size |

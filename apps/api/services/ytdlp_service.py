@@ -200,6 +200,45 @@ def validate_youtube_url(url: str) -> Tuple[bool, Optional[str], Optional[Friend
     canonical_url = f"https://www.youtube.com/watch?v={video_id}"
     return True, canonical_url, None
 
+
+ALLOWED_BLOB_SUFFIXES = (".blob.vercel-storage.com",)
+
+
+def validate_blob_media_url(url: str) -> Tuple[bool, Optional[str], Optional[FriendlyError]]:
+    """
+    Strictly validate a Vercel Blob client-upload URL before downloading inside a job.
+    Prevents SSRF while allowing >4.5 MB client uploads stored in Vercel Blob.
+    """
+    if not url or not isinstance(url, str):
+        return False, None, FriendlyError(code="invalid-url", **FRIENDLY_ERRORS["invalid-url"])
+    trimmed = url.strip()
+    try:
+        parsed = urllib.parse.urlparse(trimmed)
+    except Exception:
+        return False, None, FriendlyError(code="invalid-url", **FRIENDLY_ERRORS["invalid-url"])
+    if parsed.scheme != "https":
+        return False, None, FriendlyError(code="invalid-url", **FRIENDLY_ERRORS["invalid-url"])
+    if "@" in parsed.netloc or parsed.username or parsed.password:
+        return False, None, FriendlyError(code="invalid-url", **FRIENDLY_ERRORS["invalid-url"])
+    hostname = (parsed.hostname or "").lower()
+    if not any(hostname.endswith(sfx) for sfx in ALLOWED_BLOB_SUFFIXES):
+        return False, None, FriendlyError(
+            code="invalid-url",
+            title="Unsupported Blob Host",
+            explanation="External upload URLs must originate from official *.blob.vercel-storage.com storage.",
+            suggestedAction="Upload directly or use a YouTube link.",
+        )
+    if parsed.port and parsed.port != 443:
+        return False, None, FriendlyError(code="invalid-url", **FRIENDLY_ERRORS["invalid-url"])
+    try:
+        addr_info = socket.getaddrinfo(hostname, None)
+        for _, _, _, _, sockaddr in addr_info:
+            if is_private_or_restricted_ip(sockaddr[0]):
+                return False, None, FriendlyError(code="invalid-url", **FRIENDLY_ERRORS["invalid-url"])
+    except Exception:
+        return False, None, FriendlyError(code="invalid-url", **FRIENDLY_ERRORS["invalid-url"])
+    return True, trimmed, None
+
 def map_ytdlp_error(error_str: str) -> FriendlyError:
     lower = error_str.lower()
     if "private video" in lower or "this video is private" in lower:

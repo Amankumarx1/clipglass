@@ -1,0 +1,19 @@
+# Keep Docker and Vercel Container Registry layers slim and exclude local secrets/venvs
+.git
+.pytest_cache
+**/__pycache__
+**/*.pyc
+.env
+.env.local
+venv
+.venv
+**/venv
+**/.venv
+node_modules
+temp_storage
+apps/api/temp_storage/*
+!apps/api/temp_storage/.gitkeep
+apps/api/static/studio_effects
+scratch
+outputs_*
+*.log

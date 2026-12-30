@@ -16,6 +16,8 @@ from services.transcription_service import get_or_create_transcript
 from services.signal_analysis_service import analyze_multimodal_signals
 from services.clip_scoring_service import score_clips_with_llm
 from services.clip_render_service import render_clip_segment, package_clips_zip
+from services.process_registry import terminate_job_processes
+from services.redis_store import save_job_snapshot
 from app.config import settings
 
 class ClipJobRecord:
@@ -36,7 +38,9 @@ class ClipJobRecord:
         self.source_title: str = ""
         self.error: Optional[FriendlyError] = None
         self.cancelled: bool = False
-        self.listeners: List[asyncio.Queue] = []
+        self.ip_slot_released: bool = False
+        self._loop: Optional[asyncio.AbstractEventLoop] = None
+        self.listeners: List[Any] = []
         self.job_dir = os.path.join(settings.TEMP_STORAGE_DIR, f"clip_{job_id}")
 
     def to_event_data(self) -> ClipJobEventData:
@@ -52,9 +56,18 @@ class ClipJobRecord:
 
     def emit_update(self):
         event = self.to_event_data()
-        for q in list(self.listeners):
+        for item in list(self.listeners):
             try:
-                q.put_nowait(event)
+                if isinstance(item, tuple):
+                    loop, q = item
+                    if loop and not loop.is_closed():
+                        loop.call_soon_threadsafe(q.put_nowait, event)
+                else:
+                    q = item
+                    if self._loop and not self._loop.is_closed():
+                        self._loop.call_soon_threadsafe(q.put_nowait, event)
+                    else:
+                        q.put_nowait(event)
             except Exception:
                 pass
 
@@ -62,7 +75,23 @@ class ClipJobManager:
     def __init__(self):
         self.jobs: Dict[str, ClipJobRecord] = {}
         self.active_jobs_per_ip: Dict[str, int] = {}
+        self.expired_jobs: set[str] = set()
         self._lock = threading.Lock()
+
+    def is_expired(self, job_id: str) -> bool:
+        return job_id in self.expired_jobs
+
+    def _release_ip_slot(self, record: ClipJobRecord):
+        with self._lock:
+            if record.ip_slot_released:
+                return
+            record.ip_slot_released = True
+            if record.client_ip in self.active_jobs_per_ip:
+                remaining = max(0, self.active_jobs_per_ip[record.client_ip] - 1)
+                if remaining == 0:
+                    self.active_jobs_per_ip.pop(record.client_ip, None)
+                else:
+                    self.active_jobs_per_ip[record.client_ip] = remaining
 
     def create_job(
         self,
@@ -73,7 +102,6 @@ class ClipJobManager:
     ) -> str:
         job_id = uuid.uuid4().hex
         record = ClipJobRecord(job_id, request, client_ip)
-        os.makedirs(record.job_dir, exist_ok=True)
         if source_video:
             record.source_video = source_video
             record.source_title = source_title or "Uploaded Video"
@@ -91,6 +119,7 @@ class ClipJobManager:
             if active_total >= settings.MAX_CONCURRENT_JOBS:
                 raise ValueError("Server capacity is currently full. Please try again in a few moments.")
 
+            os.makedirs(record.job_dir, exist_ok=True)
             self.jobs[job_id] = record
             self.active_jobs_per_ip[client_ip] = ip_count + 1
 
@@ -112,6 +141,7 @@ class ClipJobManager:
         record.cancelled = True
         record.stage = "cancelled"
         record.active_step = "Job cancelled by user."
+        terminate_job_processes(job_id)
         record.emit_update()
         self._cleanup_job_files(record)
         return True
@@ -122,24 +152,29 @@ class ClipJobManager:
                 shutil.rmtree(record.job_dir, ignore_errors=True)
         except Exception:
             pass
-        with self._lock:
-            if record.client_ip in self.active_jobs_per_ip:
-                self.active_jobs_per_ip[record.client_ip] = max(0, self.active_jobs_per_ip[record.client_ip] - 1)
+        self._release_ip_slot(record)
 
     async def _run_pipeline_async(self, record: ClipJobRecord):
         loop = asyncio.get_running_loop()
+        record._loop = loop
         try:
             await loop.run_in_executor(None, self._execute_pipeline, record)
         except Exception as e:
-            record.stage = "failed"
-            record.error = FriendlyError(
-                code="pipeline-failure",
-                title="Auto Clip Pipeline Error",
-                explanation=str(e)[:300],
-                suggestedAction="Please try again or try another video link."
-            )
+            if record.cancelled:
+                record.stage = "cancelled"
+                record.active_step = "Job cancelled by user."
+            else:
+                record.stage = "failed"
+                record.error = FriendlyError(
+                    code="pipeline-failure",
+                    title="Auto Clip Pipeline Error",
+                    explanation=str(e)[:300],
+                    suggestedAction="Please try again or try another video link."
+                )
             record.emit_update()
             self._cleanup_job_files(record)
+        finally:
+            self._release_ip_slot(record)
 
     def _execute_pipeline(self, record: ClipJobRecord):
         req = record.request
@@ -151,6 +186,31 @@ class ClipJobManager:
         record.emit_update()
 
         # If URL is a public YouTube stream, run the Zero-Full-Download Stream-Slicing Engine!
+        blob_url = getattr(req, 'blobUrl', None)
+        if blob_url and (not record.source_video or not os.path.exists(str(record.source_video))):
+            try:
+                import httpx
+                dl_path = os.path.join(record.job_dir, "blob_source.mp4")
+                total = 0
+                with httpx.stream("GET", blob_url, timeout=60.0, follow_redirects=False) as resp:
+                    resp.raise_for_status()
+                    with open(dl_path, "wb") as bf:
+                        for chunk in resp.iter_bytes(256 * 1024):
+                            if record.cancelled:
+                                raise Exception("Job cancelled by user.")
+                            total += len(chunk)
+                            if total > settings.MAX_FILE_SIZE_BYTES:
+                                raise ValueError("Blob file exceeds MAX_FILE_SIZE_BYTES limit.")
+                            bf.write(chunk)
+                record.source_video = dl_path
+            except Exception:
+                record.stage = "failed"
+                record.error = FriendlyError(code="blob-fetch-error", title="Blob Ingest Failed", explanation="Could not download media from the provided Blob URL.", suggestedAction="Verify the Vercel Blob URL or re-upload.")
+                self._release_ip_slot(record)
+                record.emit_update()
+                self._cleanup_job_files(record)
+                return
+
         is_mocked_test = (
             getattr(ingest_video_and_metadata, '__name__', '') == '<lambda>' or
             bool(record.source_video and os.path.exists(record.source_video))
@@ -181,13 +241,18 @@ class ClipJobManager:
                 reframe_mode=req.reframeMode,
                 caption_preset=req.captionPreset,
                 polish_style=req.polishStyle,
+                language=req.language,
                 progress_cb=pipeline_progress,
                 cancel_check=lambda: record.cancelled
             )
 
             if not ok or err:
-                record.stage = "failed"
-                record.error = err or FriendlyError(code="pipeline-failed", title="Processing Error", explanation="Failed to process clips.", suggestedAction="Please try again.")
+                if record.cancelled:
+                    record.stage = "cancelled"
+                    record.active_step = "Job cancelled by user."
+                else:
+                    record.stage = "failed"
+                    record.error = err or FriendlyError(code="pipeline-failed", title="Processing Error", explanation="Failed to process clips.", suggestedAction="Please try again.")
                 record.emit_update()
                 self._cleanup_job_files(record)
                 return
@@ -197,7 +262,9 @@ class ClipJobManager:
             record.active_step = f"Completed! {len([c for c in clips if c.status == 'ready'])} clips ready to export."
             record.clips = clips
             record.completed_at = datetime.now(timezone.utc)
-            record.expires_at = record.completed_at + timedelta(seconds=settings.JOB_RETENTION_SECONDS)
+            record.expires_at = record.completed_at + timedelta(seconds=settings.FILE_TTL_SECONDS)
+            self._release_ip_slot(record)
+            save_job_snapshot("clipjob", record.job_id, record.to_event_data().model_dump())
             record.emit_update()
             return
 
@@ -333,9 +400,7 @@ class ClipJobManager:
         record.emit_update()
 
         # Decrement active IP job counter so user can render or perform other actions
-        with self._lock:
-            if record.client_ip in self.active_jobs_per_ip:
-                self.active_jobs_per_ip[record.client_ip] = max(0, self.active_jobs_per_ip[record.client_ip] - 1)
+        self._release_ip_slot(record)
 
 clip_job_manager = ClipJobManager()
 

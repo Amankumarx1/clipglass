@@ -94,13 +94,19 @@
         </div>
 
         <div>
-          <label class="block text-[10px] uppercase font-semibold text-[#8B8D98] tracking-wider mb-1.5">Subtitle Script</label>
+          <label class="block text-[10px] uppercase font-semibold text-[#8B8D98] tracking-wider mb-1.5">Hook Headline (Opening 3.5s)</label>
           <textarea id="captionTextInput" rows="2" class="w-full bg-[#17181D] rounded-xl p-3 text-xs text-white placeholder-[#8B8D98] focus:outline-none border border-white/10 focus:border-white/30 resize-none">THIS MOMENT CHANGED EVERYTHING</textarea>
+        </div>
+
+        <div>
+          <label class="block text-[10px] uppercase font-semibold text-[#8B8D98] tracking-wider mb-1.5">Editable Spoken Transcript</label>
+          <textarea id="transcriptTextInput" rows="3" placeholder="Spoken caption transcript..." class="w-full bg-[#17181D] rounded-xl p-3 text-xs text-slate-200 placeholder-[#8B8D98] focus:outline-none border border-white/10 focus:border-white/30 resize-none"></textarea>
         </div>
 
         <div>
           <label class="block text-[10px] uppercase font-semibold text-[#8B8D98] tracking-wider mb-1.5">Font Family</label>
           <select id="captionFontSelect" onchange="updateCaptionPreview()" class="w-full bg-[#17181D] rounded-full px-4 py-2 text-xs text-white border border-white/10 outline-none">
+            <option value="Arial">Arial (Clean Bold)</option>
             <option value="Rubik">Rubik (Modern Punchy)</option>
             <option value="Inter">Inter (Clean Editorial)</option>
             <option value="Impact">Impact (Classic Viral)</option>
@@ -153,7 +159,7 @@
             <span>Font Size</span>
             <span id="fontSizeDisplay" class="text-white">28px</span>
           </div>
-          <input type="range" min="16" max="48" value="28" class="w-full accent-[#2165F7]" oninput="handleFontSize(this.value)">
+          <input id="editorFontSizeSlider" type="range" min="16" max="48" value="28" class="w-full accent-[#2165F7]" oninput="handleFontSize(this.value)">
         </div>
 
         <div>
@@ -161,7 +167,7 @@
             <span>Vertical Placement</span>
             <span id="posDisplay" class="text-white">75% (Lower Third)</span>
           </div>
-          <input type="range" min="20" max="85" value="75" class="w-full accent-[#2165F7]" oninput="handleVerticalPos(this.value)">
+          <input id="editorVerticalPosSlider" type="range" min="20" max="85" value="75" class="w-full accent-[#2165F7]" oninput="handleVerticalPos(this.value)">
         </div>
       </div>
 
@@ -172,21 +178,21 @@
             <div class="text-xs font-medium text-white">Smart Zoom &amp; Pan</div>
             <div class="text-[10px] text-[#8B8D98]">Track speaker motion dynamically</div>
           </div>
-          <input type="checkbox" checked class="w-4 h-4 rounded accent-[#2165F7]">
+          <input id="smartZoomCheckbox" type="checkbox" checked class="w-4 h-4 rounded accent-[#2165F7]">
         </div>
         <div class="p-3 rounded-2xl bg-[#17181D] border border-white/10 flex items-center justify-between">
           <div>
             <div class="text-xs font-medium text-white">Voice Audio Polish</div>
             <div class="text-[10px] text-[#8B8D98]">Normalize loudness &amp; remove hum</div>
           </div>
-          <input type="checkbox" checked class="w-4 h-4 rounded accent-[#2165F7]">
+          <input id="voicePolishCheckbox" type="checkbox" checked class="w-4 h-4 rounded accent-[#2165F7]">
         </div>
         <div class="p-3 rounded-2xl bg-[#17181D] border border-white/10 flex items-center justify-between">
           <div>
             <div class="text-xs font-medium text-white">Kinetic Punch-In Cuts</div>
             <div class="text-[10px] text-[#8B8D98]">Subtle 5% zoom on impactful phrases</div>
           </div>
-          <input type="checkbox" checked class="w-4 h-4 rounded accent-[#2165F7]">
+          <input id="kineticPunchCheckbox" type="checkbox" class="w-4 h-4 rounded accent-[#2165F7]">
         </div>
       </div>
     </div>
@@ -196,10 +202,18 @@
   <div class="bg-[#24252B] rounded-3xl p-6 border border-white/10 shadow-2xl flex flex-col gap-3">
     <div class="flex items-center justify-between text-xs">
       <span class="font-semibold text-white uppercase tracking-[0.14em]">Timeline Sequence</span>
-      <div class="flex items-center gap-3 text-[11px] text-[#8B8D98] font-mono">
-        <span>IN: 00:00.00</span>
-        <span>OUT: 00:15.00</span>
-        <span class="text-[#8655FF] font-bold">LEN: 15.00s</span>
+      <div class="flex items-center gap-3 text-[11px] text-[#8B8D98] font-mono flex-wrap">
+        <span id="timelineInLabel">IN: 00:00.00</span>
+        <span id="timelineOutLabel">OUT: 00:15.00</span>
+        <span id="timelineLenLabel" class="text-[#8655FF] font-bold">LEN: 15.00s</span>
+        <label class="flex items-center gap-1 text-[10px]">
+          <span class="uppercase text-[#8B8D98]">In(s)</span>
+          <input id="editorTrimStartInput" type="number" step="0.5" min="0" value="0" oninput="updateEditorTrimPreview()" class="w-16 bg-[#17181D] border border-white/10 rounded px-1.5 py-0.5 text-white font-mono text-[11px] outline-none focus:border-[#2165F7]">
+        </label>
+        <label class="flex items-center gap-1 text-[10px]">
+          <span class="uppercase text-[#8B8D98]">Out(s)</span>
+          <input id="editorTrimEndInput" type="number" step="0.5" min="1" value="15" oninput="updateEditorTrimPreview()" class="w-16 bg-[#17181D] border border-white/10 rounded px-1.5 py-0.5 text-white font-mono text-[11px] outline-none focus:border-[#2165F7]">
+        </label>
       </div>
     </div>
 
@@ -208,8 +222,8 @@
       <!-- Video Track -->
       <div class="flex items-center gap-3">
         <span class="w-16 text-[10px] font-semibold text-[#8B8D98] uppercase tracking-wider shrink-0">Video</span>
-        <div class="flex-1 h-8 bg-[#24252B] rounded-lg border border-white/10 flex items-center px-3 text-[10px] text-white">
-          Nature_4K_Clip_01.mp4
+        <div id="timelineVideoTrack" class="flex-1 h-8 bg-[#24252B] rounded-lg border border-white/10 flex items-center px-3 text-[10px] text-white">
+          Clip Source Track
         </div>
       </div>
 
@@ -336,8 +350,13 @@
     }
   }
 
+  let selectedHighlightColor = '#FACC15';
+  let selectedFontSize = 28;
+  let selectedVerticalPos = 75;
+
   function setCaptionColor(hex) {
     if (window.playGlassTick) window.playGlassTick();
+    selectedHighlightColor = hex;
     const preview = document.getElementById('liveCaptionPreview');
     if (preview) {
       const high = preview.querySelector('.highlight');
@@ -355,14 +374,15 @@
     if (track) track.textContent = `"${text}"`;
     if (!preview) return;
 
+    const esc = window.escapeHtml || (s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])));
     const words = text.trim().split(/\s+/);
     if (words.length <= 1) {
-      preview.innerHTML = `<span class="highlight">${words[0] || 'CLIPGLASS'}</span>`;
+      preview.innerHTML = `<span class="highlight">${esc(words[0] || 'CLIPGLASS')}</span>`;
     } else {
       const mid = Math.floor(words.length / 2);
-      const pre = words.slice(0, mid).join(' ');
-      const high = words[mid];
-      const post = words.slice(mid + 1).join(' ');
+      const pre = esc(words.slice(0, mid).join(' '));
+      const high = esc(words[mid]);
+      const post = esc(words.slice(mid + 1).join(' '));
       preview.innerHTML = `${pre} <span class="highlight">${high}</span> ${post}`;
     }
 
@@ -370,6 +390,7 @@
   }
 
   function handleFontSize(val) {
+    selectedFontSize = parseInt(val, 10) || 28;
     const disp = document.getElementById('fontSizeDisplay');
     const preview = document.getElementById('liveCaptionPreview');
     if (disp) disp.textContent = val + 'px';
@@ -377,6 +398,7 @@
   }
 
   function handleVerticalPos(val) {
+    selectedVerticalPos = parseInt(val, 10) || 75;
     const disp = document.getElementById('posDisplay');
     if (disp) disp.textContent = val + '% (Vertical)';
   }
@@ -428,6 +450,49 @@
             document.getElementById('captionTextInput').value = clip.hook;
             updateCaptionPreview();
           }
+          const tBox = document.getElementById('transcriptTextInput');
+          if (tBox) {
+            tBox.value = clip.transcriptText || (clip.words || []).map(w => w.word).join(' ');
+          }
+          if (clip.fontFamily && document.getElementById('captionFontSelect')) {
+            document.getElementById('captionFontSelect').value = clip.fontFamily;
+            updateCaptionPreview();
+          }
+          if (clip.fontSize && document.getElementById('editorFontSizeSlider')) {
+            document.getElementById('editorFontSizeSlider').value = clip.fontSize;
+            handleFontSize(clip.fontSize);
+          }
+          if (clip.verticalPos && document.getElementById('editorVerticalPosSlider')) {
+            document.getElementById('editorVerticalPosSlider').value = clip.verticalPos;
+            handleVerticalPos(clip.verticalPos);
+          }
+          if (clip.highlightColor) {
+            setCaptionColor(clip.highlightColor);
+          }
+          const vpCb = document.getElementById('voicePolishCheckbox');
+          if (vpCb && clip.audioPolish !== undefined) {
+            vpCb.checked = Boolean(clip.audioPolish);
+          }
+          const tTrack = document.getElementById('timelineVideoTrack');
+          if (tTrack) tTrack.textContent = `${clip.title || paramTitle || 'Clip'}.mp4`;
+          const tIn = document.getElementById('timelineInLabel');
+          const tOut = document.getElementById('timelineOutLabel');
+          const tLen = document.getElementById('timelineLenLabel');
+          const inInput = document.getElementById('editorTrimStartInput');
+          const outInput = document.getElementById('editorTrimEndInput');
+          const startVal = Number(clip.start || 0);
+          const endVal = Number(clip.end || 15);
+          if (inInput) inInput.value = startVal.toFixed(1);
+          if (outInput) outInput.value = endVal.toFixed(1);
+          if (tIn) tIn.textContent = `IN: ${startVal.toFixed(2)}s`;
+          if (tOut) tOut.textContent = `OUT: ${endVal.toFixed(2)}s`;
+          if (tLen) tLen.textContent = `LEN: ${(clip.duration || (endVal - startVal)).toFixed(2)}s`;
+          const animEl = document.getElementById('captionAnimSelect');
+          if (animEl && clip.animationStyle) animEl.value = clip.animationStyle;
+          const szEl = document.getElementById('smartZoomCheckbox');
+          if (szEl) szEl.checked = clip.smartZoom !== false;
+          const kpEl = document.getElementById('kineticPunchCheckbox');
+          if (kpEl) kpEl.checked = Boolean(clip.kineticPunch);
           if (clip.captionPreset) {
             setEditorCaptionPreset(clip.captionPreset);
             const select = document.getElementById('editorCaptionPresetSelect');
@@ -435,6 +500,8 @@
           }
           if (clip.reframeMode) {
             setEditorFrameModel(clip.reframeMode);
+            const fSel = document.getElementById('editorFrameModelSelect');
+            if (fSel) fSel.value = clip.reframeMode;
           }
           const videoSrc = clip.videoUrl || (activeJobId && activeClipId ? `/api/clip/jobs/${activeJobId}/clips/${activeClipId}/download` : '');
           if (videoSrc) {
@@ -462,6 +529,19 @@
     }
   }
 
+  function updateEditorTrimPreview() {
+    const inEl = document.getElementById('editorTrimStartInput');
+    const outEl = document.getElementById('editorTrimEndInput');
+    const tIn = document.getElementById('timelineInLabel');
+    const tOut = document.getElementById('timelineOutLabel');
+    const tLen = document.getElementById('timelineLenLabel');
+    const startVal = Math.max(0, parseFloat(inEl?.value || '0') || 0);
+    const endVal = Math.max(startVal + 1, parseFloat(outEl?.value || '15') || 15);
+    if (tIn) tIn.textContent = `IN: ${startVal.toFixed(2)}s`;
+    if (tOut) tOut.textContent = `OUT: ${endVal.toFixed(2)}s`;
+    if (tLen) tLen.textContent = `LEN: ${(endVal - startVal).toFixed(2)}s`;
+  }
+
   async function exportEditedClip() {
     if (window.playGlassTick) window.playGlassTick();
     const btn = document.getElementById('exportClipBtn');
@@ -469,19 +549,42 @@
     btn.innerHTML = `<svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white inline" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg> Rendering Clip...`;
 
     const updatedHook = document.getElementById('captionTextInput')?.value?.trim();
+    const updatedTranscript = document.getElementById('transcriptTextInput')?.value?.trim();
     const updatedPreset = document.getElementById('editorCaptionPresetSelect')?.value || 'viral_pop';
     const updatedReframe = activeFrameModel || 'follow-face';
+    const updatedFont = document.getElementById('captionFontSelect')?.value || 'Arial';
+    const updatedAnimStyle = document.getElementById('captionAnimSelect')?.value || 'bounce';
+    const updatedAudioPolish = Boolean(document.getElementById('voicePolishCheckbox')?.checked ?? true);
+    const updatedSmartZoom = Boolean(document.getElementById('smartZoomCheckbox')?.checked ?? true);
+    const updatedKineticPunch = Boolean(document.getElementById('kineticPunchCheckbox')?.checked ?? false);
+    const trimStartRaw = parseFloat(document.getElementById('editorTrimStartInput')?.value);
+    const trimEndRaw = parseFloat(document.getElementById('editorTrimEndInput')?.value);
 
     if (activeJobId && activeClipId) {
       try {
+        const patchBody = {
+          hook: updatedHook,
+          captionPreset: updatedPreset,
+          reframeMode: updatedReframe,
+          fontSize: selectedFontSize,
+          verticalPos: selectedVerticalPos,
+          highlightColor: selectedHighlightColor,
+          fontFamily: updatedFont,
+          animationStyle: updatedAnimStyle,
+          audioPolish: updatedAudioPolish,
+          smartZoom: updatedSmartZoom,
+          kineticPunch: updatedKineticPunch,
+          ...(Number.isFinite(trimStartRaw) && Number.isFinite(trimEndRaw) && trimEndRaw > trimStartRaw
+            ? { start: trimStartRaw, end: trimEndRaw }
+            : {})
+        };
+        if (updatedTranscript !== undefined && updatedTranscript !== '') {
+          patchBody.transcriptText = updatedTranscript;
+        }
         await fetch(`/api/clip/jobs/${activeJobId}/clips/${activeClipId}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            hook: updatedHook,
-            captionPreset: updatedPreset,
-            reframeMode: updatedReframe
-          })
+          body: JSON.stringify(patchBody)
         });
 
         const renderRes = await fetch(`/api/clip/jobs/${activeJobId}/clips/${activeClipId}/render`, { method: 'POST' });
@@ -498,14 +601,20 @@
           }, 1500);
           return;
         }
+        const errData = await renderRes.json().catch(() => ({}));
+        if (window.showToast) window.showToast(errData.detail || 'Clip render failed. Please try again.', 'error');
       } catch (e) {
         console.warn(e);
+        if (window.showToast) window.showToast('Network error while rendering clip.', 'error');
       }
+      btn.disabled = false;
+      btn.innerHTML = '<span>⚡ Save &amp; Render Clip</span>';
+      return;
     }
 
-    setTimeout(() => {
-      window.location.href = '/auto-clip';
-    }, 1200);
+    btn.disabled = false;
+    btn.innerHTML = '<span>⚡ Save &amp; Render Clip</span>';
+    if (window.showToast) window.showToast('Missing active job context. Open a clip from Auto Clip first.', 'error');
   }
 
   document.getElementById('captionTextInput')?.addEventListener('input', updateCaptionPreview);

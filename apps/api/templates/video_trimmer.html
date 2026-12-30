@@ -932,18 +932,22 @@
       return;
     }
 
-    videoItems.forEach(item => {
+    const esc = window.escapeHtml || (s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])));
+    videoItems.forEach((item, idx) => {
       const card = document.createElement('div');
       card.className = 'glass rounded-2xl p-3 border border-slate-200/50 dark:border-white/10 flex items-center justify-between gap-2';
       card.innerHTML = `
         <div class="overflow-hidden">
-          <p class="font-bold text-xs text-slate-900 dark:text-white truncate">${item.title}</p>
-          <p class="text-[10px] text-slate-400">${item.format} · ${item.size}</p>
+          <p class="font-bold text-xs text-slate-900 dark:text-white truncate">${esc(item.title)}</p>
+          <p class="text-[10px] text-slate-400">${esc(item.format)} · ${esc(item.size)}</p>
         </div>
-        <button type="button" onclick="loadVideoFromHistory('${item.title.replace(/'/g, "\\'")}', '${item.format}', '${item.size}', '${item.fileUrl || ''}')" class="shrink-0 px-3 py-1 rounded-xl bg-emerald-600 text-white text-[11px] font-bold shadow hover:opacity-90">
+        <button type="button" data-trim-hist="${idx}" class="shrink-0 px-3 py-1 rounded-xl bg-emerald-600 text-white text-[11px] font-bold shadow hover:opacity-90">
           Load Video
         </button>
       `;
+      card.querySelector('[data-trim-hist]')?.addEventListener('click', () => {
+        loadVideoFromHistory(item.title || 'Video', item.format || 'MP4', item.size || '', item.fileUrl || '');
+      });
       list.appendChild(card);
     });
   }
@@ -1218,7 +1222,8 @@
     const isSplit = currentTrimOperation === 'split';
     const opLabel = isRemove ? 'Removing section' : (isSplit ? 'Splitting video' : 'Trimming video');
     const actionTag = isRemove ? 'Section Removed' : (isSplit ? 'Split Parts' : 'Trimmed');
-    const ext = isSplit ? 'zip' : 'mp4';
+    const selFmt = document.getElementById('trimContainerFormat')?.value || 'mp4';
+    const ext = isSplit ? 'zip' : selFmt;
 
     if (exportBtnText) exportBtnText.textContent = `${opLabel}...`;
 
@@ -1297,6 +1302,10 @@
             }
           });
           return;
+        } else if (trimRes.status === 413) {
+          resetExportBtnText();
+          showToast('Direct upload exceeds the 4.5 MB deployment limit. Paste a YouTube link or use a file under 4.5 MB.', 'error');
+          return;
         }
       } catch (err) {
         console.warn('Backend trim notice:', err);
@@ -1312,6 +1321,7 @@
         formData.append('endTime', endFormatted);
         formData.append('mode', currentCutMode || 'copy');
         formData.append('operation', currentTrimOperation);
+        formData.append('format', selFmt);
 
         const trimRes = await fetch('/api/v1/jobs/trim-upload', {
           method: 'POST',
@@ -1334,38 +1344,40 @@
           resetExportBtnText();
           showToast(`Downloaded ${actionTag.toLowerCase()} file to your PC!`, 'success');
           return;
+        } else if (trimRes.status === 413) {
+          resetExportBtnText();
+          showToast('Direct upload exceeds the 4.5 MB deployment limit. Paste a YouTube link or use a file under 4.5 MB.', 'error');
+          return;
+        } else {
+          const errJson = await trimRes.json().catch(() => ({}));
+          resetExportBtnText();
+          showToast(errJson.detail || 'Server trim failed. Check timestamps or video format.', 'error');
+          return;
         }
       } catch (err) {
         console.warn('Trim upload error:', err);
+        resetExportBtnText();
+        showToast('Network error while uploading file for trim.', 'error');
+        return;
       }
     }
 
-    // Local / session video export fallback
-    setTimeout(() => {
+    // Local blob fallback only when a local file URL was directly loaded without server upload
+    if (!localVideoUrl) {
       resetExportBtnText();
-      const processedTitle = `${title} (${actionTag} ${startFormatted}-${endFormatted})`;
-      const safeFilename = `${processedTitle.replace(/[^a-zA-Z0-9_\-\s]/g, '').trim().replace(/\s+/g, '_')}.${ext}`;
-      const exportUrl = localVideoUrl || '/static/samples/clip_1.mp4';
-
-      // Trigger real browser download to user's PC
-      const a = document.createElement('a');
-      a.href = exportUrl;
-      a.download = safeFilename;
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => a.remove(), 250);
-
-      saveToSessionHistory({
-        title: processedTitle,
-        format: `${ext.toUpperCase()} (${currentCutMode === 'copy' ? 'Stream Copy' : 'Frame-Accurate'})`,
-        size: document.getElementById('estTrimSize').textContent.replace('Est: ~', '') || '28 MB',
-        type: 'video',
-        fileUrl: exportUrl,
-        date: new Date().toLocaleTimeString(),
-        timestamp: Date.now()
-      });
-      showToast(`Downloaded ${actionTag.toLowerCase()} file to PC & saved in History!`, 'success');
-    }, 1200);
+      showToast('Please load a real YouTube link or upload a video file first.', 'error');
+      return;
+    }
+    resetExportBtnText();
+    const processedTitle = `${title} (${actionTag} ${startFormatted}-${endFormatted})`;
+    const safeFilename = `${processedTitle.replace(/[^a-zA-Z0-9_\-\s]/g, '').trim().replace(/\s+/g, '_')}.${ext}`;
+    const a = document.createElement('a');
+    a.href = localVideoUrl;
+    a.download = safeFilename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => a.remove(), 250);
+    showToast('Downloaded loaded local video file.', 'success');
   }
 
   // Explicit window bindings so HTML onclick handlers are always globally accessible

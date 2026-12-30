@@ -1,5 +1,8 @@
+import asyncio
+import concurrent.futures
 import os
 import shutil
+import threading
 import uuid
 from typing import List, Tuple, Optional, Callable, Dict, Any
 from app.config import settings
@@ -8,6 +11,7 @@ from schemas.clip import ClipMoment, TranscriptWord
 from engine.probe.metadata_probe import probe_youtube_video, ProbeResult
 from engine.signals.timeline_aligner import align_timeline_signals
 from engine.signals.acoustic_energy import stream_audio_energy
+from services.transcription_service import transcribe_audio_whisper
 from engine.scoring.heuristic_scorer import score_heuristic_moments
 from engine.scoring.llm_scorer import score_with_llm
 from engine.scoring.reranker import rerank_finalist_moments
@@ -26,6 +30,7 @@ def run_zero_download_pipeline(
     polish_style: str = "none",
     fast_mode: bool = True,
     deep_audio: bool = False,
+    language: str = "en",
     progress_cb: Optional[Callable[[str, float, str, Optional[List[ClipMoment]]], None]] = None,
     cancel_check: Optional[Callable[[], bool]] = None
 ) -> Tuple[bool, List[ClipMoment], Optional[FriendlyError]]:
@@ -57,6 +62,7 @@ def run_zero_download_pipeline(
     probe_res, err = probe_youtube_video(
         url=url,
         duration_cap_seconds=settings.CLIP_DURATION_CAP,
+        preferred_language=language,
         temp_dir=job_dir
     )
     if err or not probe_res:
@@ -72,12 +78,20 @@ def run_zero_download_pipeline(
     audio_burst = None
     worst_audio_f = (probe_res.dash_formats or {}).get("worst_audio")
     if (not probe_res.has_captions or deep_audio) and worst_audio_f and worst_audio_f.get("url"):
-        report("probe", 20.0, "Streaming low-bitrate audio for energy analysis (0 MB video)...")
+        report("probe", 20.0, "Streaming low-bitrate audio for energy & speech analysis (0 MB video)...")
         audio_loudness, audio_burst = stream_audio_energy(
             worst_audio_f["url"],
             duration_seconds=probe_res.duration,
             temp_dir=job_dir
         )
+        probe_audio_path = os.path.join(job_dir, "probe_audio.m4a")
+        if not probe_res.sentences and os.path.exists(probe_audio_path) and os.path.getsize(probe_audio_path) > 1000:
+            report("transcribe", 25.0, "Running local faster-whisper STT on audio stream...")
+            whisper_sents = transcribe_audio_whisper(probe_audio_path)
+            if whisper_sents:
+                probe_res.sentences = whisper_sents
+                probe_res.words = [w for s in whisper_sents for w in s.words]
+                probe_res.has_captions = True
 
     report("probe", 30.0, f"Inspected signals for '{probe_res.title[:35]}...' (0 MB video downloaded)")
 
@@ -95,16 +109,45 @@ def run_zero_download_pipeline(
         audio_burst=audio_burst
     )
 
-    # Deterministic heuristic fusion + boundary snapping
-    finalists = score_heuristic_moments(
-        signals=signals,
-        sentences=probe_res.sentences,
-        words=probe_res.words,
-        target_duration_min=target_min,
-        target_duration_max=target_max,
-        clip_count=clip_count,
-        video_duration=probe_res.duration
-    )
+    # Use LLM scorer when API keys/Ollama are configured, with deterministic heuristic fallback
+    has_llm = any([
+        os.getenv("ANTHROPIC_API_KEY") or getattr(settings, "ANTHROPIC_API_KEY", ""),
+        os.getenv("OPENROUTER_API_KEY") or getattr(settings, "OPENROUTER_API_KEY", ""),
+        os.getenv("HUGGINGFACE_API_KEY") or os.getenv("HF_TOKEN") or getattr(settings, "HUGGINGFACE_API_KEY", ""),
+        os.getenv("OLLAMA_HOST") or getattr(settings, "OLLAMA_BASE_URL", ""),
+    ])
+    finalists = []
+    if has_llm:
+        try:
+            coro = score_with_llm(
+                signals=signals,
+                sentences=probe_res.sentences,
+                words=probe_res.words,
+                target_duration_min=target_min,
+                target_duration_max=target_max,
+                clip_count=clip_count,
+                video_duration=int(probe_res.duration or 3600)
+            )
+            try:
+                asyncio.get_running_loop()
+                with concurrent.futures.ThreadPoolExecutor(max_workers=1) as ex:
+                    finalists = ex.submit(lambda: asyncio.run(coro)).result(timeout=25)
+            except RuntimeError:
+                finalists = asyncio.run(coro)
+        except Exception:
+            finalists = []
+
+    if not finalists:
+        # Deterministic heuristic fusion + boundary snapping
+        finalists = score_heuristic_moments(
+            signals=signals,
+            sentences=probe_res.sentences,
+            words=probe_res.words,
+            target_duration_min=target_min,
+            target_duration_max=target_max,
+            clip_count=clip_count,
+            video_duration=probe_res.duration
+        )
 
     # Final pairwise rerank
     reranked = rerank_finalist_moments(finalists, top_n=clip_count)
@@ -142,21 +185,23 @@ def run_zero_download_pipeline(
         return False, clips, None
 
     # =========================================================================
-    # STAGE 3 & 4: JIT Byte-Range DASH Slicing & On-Slice 9:16 Render
+    # STAGE 3 & 4: Parallel JIT Byte-Range DASH Slicing & On-Slice 9:16 Render
     # =========================================================================
     step_percent = 40.0 / max(1, len(clips))
+    job_id = os.path.basename(job_dir).replace('clip_', '')
+    progress_lock = threading.Lock()
+    completed_counter = {"n": 0}
 
-    for idx, clip in enumerate(clips):
+    def _process_one_clip(item):
+        idx, clip = item
         if cancel_check and cancel_check():
-            return False, clips, None
+            return
 
-        curr_p = 50.0 + idx * step_percent
-        report("slicing", curr_p, f"Slicing clip {idx+1}/{len(clips)}: {clip.hook[:25]}... (Byte-range only)", clips)
+        with progress_lock:
+            report("slicing", 50.0 + completed_counter["n"] * step_percent, f"Slicing clip {idx+1}/{len(clips)}: {clip.hook[:25]}... (Byte-range only)", clips)
 
         raw_slice_path = os.path.join(job_dir, f"raw_slice_{clip.clipId}.mp4")
-
-        # Byte-range slice ONLY [start - 2.0, end + 1.0] directly from DASH stream!
-        ok_slice, slice_path, s_err = slice_winning_moment(
+        ok_slice, slice_path, _ = slice_winning_moment(
             url=url,
             start_sec=clip.start,
             end_sec=clip.end,
@@ -166,35 +211,46 @@ def run_zero_download_pipeline(
             pad_post=1.0,
             timeout_seconds=45
         )
-
         if not ok_slice or not slice_path or not os.path.exists(slice_path):
             clip.status = "failed"
-            continue
+            return
+        if cancel_check and cancel_check():
+            return
 
         clip.status = "rendering"
-        report("rendering", curr_p + (step_percent * 0.5), f"Rendering 9:16 vertical clip {idx+1}/{len(clips)}...", clips)
+        with progress_lock:
+            report("rendering", 50.0 + (completed_counter["n"] + 0.4) * step_percent, f"Rendering 9:16 vertical clip {idx+1}/{len(clips)}...", clips)
 
-        # On-slice render: face-tracked 9:16 crop, burned kinetic ASS captions, hook title
-        # In the padded byte-range slice [start - pad_pre, end + pad_post], the moment starts at pad_offset
         pad_offset = min(2.0, clip.start)
-        ok_render, mp4_out, r_err = render_clip_segment(
+        ok_render, mp4_out, _ = render_clip_segment(
             source_video=slice_path,
             job_dir=job_dir,
             clip=clip,
             width=1920,
             height=1080,
-            seek_start=pad_offset
+            seek_start=pad_offset,
+            job_id=job_id,
+            cancel_check=cancel_check,
         )
 
         if ok_render and mp4_out and os.path.exists(mp4_out):
             clip.status = "ready"
-            clip.videoUrl = f"/api/clip/jobs/{os.path.basename(job_dir).replace('clip_', '')}/clips/{clip.clipId}/stream"
-            clip.srtUrl = f"/api/clip/jobs/{os.path.basename(job_dir).replace('clip_', '')}/clips/{clip.clipId}/srt"
+            clip.videoUrl = f"/api/clip/jobs/{job_id}/clips/{clip.clipId}/stream"
+            clip.srtUrl = f"/api/clip/jobs/{job_id}/clips/{clip.clipId}/srt"
         else:
             clip.status = "failed"
 
-        # Emit progressive clip update immediately (SupoClip progressive card UX)
-        report("rendering", curr_p + step_percent, f"Clip {idx+1} ready!", clips)
+        with progress_lock:
+            completed_counter["n"] += 1
+            report("rendering", 50.0 + completed_counter["n"] * step_percent, f"Clip {idx+1} ready!", clips)
+
+    max_workers = min(2, max(1, len(clips)))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
+        futures = [executor.submit(_process_one_clip, (idx, c)) for idx, c in enumerate(clips)]
+        for fut in futures:
+            if cancel_check and cancel_check():
+                return False, clips, None
+            fut.result()
 
     # Package batch ZIP bundle
     ready_clips = [c for c in clips if c.status == "ready"]

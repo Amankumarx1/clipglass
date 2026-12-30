@@ -1,9 +1,21 @@
 import os
 import sys
 import shutil
+import tempfile
 from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import List
+
+
+def _default_temp_storage_dir() -> str:
+    """Use writable /tmp storage on Vercel or when project root is read-only."""
+    if os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"):
+        return os.path.join(tempfile.gettempdir(), "clipglass_downloads")
+    candidate = str(Path(__file__).resolve().parent.parent / "temp_storage")
+    parent = os.path.dirname(candidate)
+    if not os.access(parent, os.W_OK):
+        return os.path.join(tempfile.gettempdir(), "clipglass_downloads")
+    return candidate
 
 # Ensure FFmpeg, virtualenv tools (yt-dlp), and local runtimes are in PATH on Windows
 if os.name == "nt":
@@ -35,10 +47,13 @@ class Settings(BaseSettings):
     RATE_LIMIT_INSPECT_PER_MINUTE: int = 10
     RATE_LIMIT_JOBS_PER_10_MINUTES: int = 5
 
-    TEMP_STORAGE_DIR: str = str(Path(__file__).resolve().parent.parent / "temp_storage")
+    TEMP_STORAGE_DIR: str = _default_temp_storage_dir()
 
     REDIS_URL: str = "redis://localhost:6379/0"
     USE_REDIS: bool = False
+    TRUST_PROXY_HEADERS: bool = False
+    RATE_LIMIT_SALT: str = ""
+    BLOB_READ_WRITE_TOKEN: str = ""
 
     TURNSTILE_SECRET_KEY: str = ""
     TURNSTILE_ENABLED: bool = False
@@ -52,12 +67,19 @@ class Settings(BaseSettings):
     WHISPER_DEVICE: str = "cpu"     # cpu or cuda
     WHISPER_COMPUTE_TYPE: str = "int8" # int8, float16, float32
     ANTHROPIC_API_KEY: str = ""
+    ANTHROPIC_MODEL: str = "claude-3-5-sonnet-20241022"
+    ANTHROPIC_FAST_MODEL: str = "claude-3-5-haiku-20241022"
     OPENROUTER_API_KEY: str = ""
+    OPENROUTER_MODEL: str = "anthropic/claude-3.5-sonnet"
+    OPENROUTER_FAST_MODEL: str = "anthropic/claude-3.5-haiku"
     HUGGINGFACE_API_KEY: str = ""
     HUGGINGFACE_MODEL: str = "meta-llama/Llama-3.2-3B-Instruct"
     HUGGINGFACE_BASE_URL: str = "https://router.huggingface.co/v1"
     OLLAMA_BASE_URL: str = ""
     OLLAMA_MODEL: str = "llama3.2"
+    LLM_COMPLEXITY_CHAR_THRESHOLD: int = 9000
+    LLM_MAX_PROMPT_CHARS: int = 24000
+    LLM_MAX_OUTPUT_TOKENS: int = 1200
     ENABLE_LOCAL_CLIPS_KITTY_ADAPTER: bool = False
 
     SENTRY_DSN: str = ""
@@ -70,5 +92,9 @@ class Settings(BaseSettings):
 
 settings = Settings()
 
-# Ensure temp storage directory exists
-os.makedirs(settings.TEMP_STORAGE_DIR, exist_ok=True)
+# Ensure temp storage directory exists (fall back to system /tmp if path is read-only)
+try:
+    os.makedirs(settings.TEMP_STORAGE_DIR, exist_ok=True)
+except OSError:
+    settings.TEMP_STORAGE_DIR = os.path.join(tempfile.gettempdir(), "clipglass_downloads")
+    os.makedirs(settings.TEMP_STORAGE_DIR, exist_ok=True)

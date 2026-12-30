@@ -54,10 +54,11 @@ def print_banner(mode: str, host: str, port: int):
 
 def main():
     parser = argparse.ArgumentParser(description="ClipGlass Production & Development Launcher")
-    parser.add_argument("--prod", action="store_true", help="Launch in production mode (multi-worker, no-reload, proxy headers)")
+    parser.add_argument("--prod", action="store_true", help="Launch in production mode (no-reload, proxy headers)")
     parser.add_argument("--host", default=None, help="Host interface (default: 0.0.0.0 for prod, 127.0.0.1 for dev)")
     parser.add_argument("--port", type=int, default=8000, help="Port to listen on (default: 8000)")
-    parser.add_argument("--workers", type=int, default=2, help="Worker processes for production (default: 2)")
+    # Must default to 1 worker because JobManager, ClipJobManager, SSE queues, and IP rate limits live in-process
+    parser.add_argument("--workers", type=int, default=1, help="Worker processes for production (default: 1 for shared in-memory state)")
     parser.add_argument("--no-browser", action="store_true", help="Do not automatically launch web browser")
     args = parser.parse_args()
 

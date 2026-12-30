@@ -184,7 +184,7 @@ npx playwright test
 
 ---
 
-## 🐳 Docker Deployment
+## 🐳 Docker & ▲ Vercel Deployment
 To launch the complete production stack (Web + API with ffmpeg + Redis) with a single command:
 ```bash
 docker compose up --build
@@ -192,6 +192,12 @@ docker compose up --build
 - Web: `http://localhost:3000`
 - API: `http://localhost:8000`
 - Redis: `localhost:6379`
+
+For **Vercel**, the root `Dockerfile.vercel`, `vercel.json`, `.vercelignore`, and `.dockerignore` deploy FastAPI + FFmpeg on Fluid Compute (`port 80`, writable `/tmp/clipglass_downloads`, chunked media streaming):
+```bash
+vercel deploy --prod
+```
+See [`DEPLOYMENT.md`](DEPLOYMENT.md) for Vercel duration and 4.5 MB direct upload limits.
 
 ---
 

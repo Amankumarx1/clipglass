@@ -1,0 +1,22 @@
+# Exclude local development artifacts, virtual environments, secrets, and unused large media
+.git
+.pytest_cache
+__pycache__
+*.pyc
+.env
+.env.local
+.env.*.local
+venv
+.venv
+**/venv
+**/.venv
+node_modules
+temp_storage
+apps/api/temp_storage/*
+!apps/api/temp_storage/.gitkeep
+apps/api/static/studio_effects
+scratch
+outputs_*
+*.log
+.DS_Store
+Thumbs.db

@@ -7,6 +7,7 @@ CaptionPresetType = Literal[
     'viral_pop', 'minimalist', 'neon_cyber', 'karaoke', 'headline', 'dynamic_box',
     'glitch_cyber', 'gold_luxury', 'comic_pop', 'cinematic_sub'
 ]
+AnimationStyleType = Literal['bounce', 'karaoke', 'glow', 'glitch', 'typewriter', 'none']
 ReframeModeType = Literal['center', 'follow-face', 'split', 'dual-speaker', 'blurred-fill', 'letterbox', 'pip']
 PlatformPresetType = Literal['shorts', 'reels', 'tiktok', 'custom']
 PolishStyleType = Literal['none', 'caption_news', 'swiss_motion', 'neon_tubes', 'dark_tech']
@@ -56,11 +57,36 @@ class ClipMoment(BaseModel):
     srtUrl: Optional[str] = None
     transcriptText: Optional[str] = None
     words: List[TranscriptWord] = Field(default_factory=list)
+    fontSize: Optional[int] = Field(default=None, ge=16, le=72)
+    verticalPos: Optional[int] = Field(default=None, ge=20, le=85)
+    highlightColor: Optional[str] = Field(default=None, max_length=16)
+    fontFamily: Optional[str] = Field(default=None, max_length=40)
+    animationStyle: AnimationStyleType = 'bounce'
+    smartZoom: bool = True
+    kineticPunch: bool = False
+    audioPolish: bool = True
     feedback: Optional[Literal['up', 'down']] = None
     part: Optional[int] = None
 
+    @field_validator('highlightColor')
+    @classmethod
+    def validate_color_hex(cls, v: Optional[str]) -> Optional[str]:
+        if not v:
+            return None
+        clean = v.strip()
+        return clean if re.match(r'^#[0-9a-fA-F]{6}$', clean) else None
+
+    @field_validator('fontFamily')
+    @classmethod
+    def validate_font_family(cls, v: Optional[str]) -> Optional[str]:
+        if not v:
+            return None
+        allowed = {'Arial', 'Rubik', 'Inter', 'Impact', 'Courier New', 'Georgia', 'Helvetica', 'Arial Black'}
+        return v.strip() if v.strip() in allowed else None
+
 class ClipJobCreateRequest(BaseModel):
     url: str = Field(..., max_length=2048)
+    blobUrl: Optional[str] = Field(None, max_length=2048)
     minLength: int = Field(20, ge=5, le=90)
     maxLength: int = Field(60, ge=10, le=180)
     clipCount: int = Field(3, ge=1, le=10)
@@ -91,8 +117,32 @@ class ClipMomentUpdateRequest(BaseModel):
     polishStyle: Optional[PolishStyleType] = None
     transcriptText: Optional[str] = None
     words: Optional[List[TranscriptWord]] = None
+    fontSize: Optional[int] = Field(default=None, ge=16, le=72)
+    verticalPos: Optional[int] = Field(default=None, ge=20, le=85)
+    highlightColor: Optional[str] = Field(default=None, max_length=16)
+    fontFamily: Optional[str] = Field(default=None, max_length=40)
+    animationStyle: Optional[AnimationStyleType] = None
+    smartZoom: Optional[bool] = None
+    kineticPunch: Optional[bool] = None
+    audioPolish: Optional[bool] = None
     command: Optional[str] = None
     feedback: Optional[Literal['up', 'down']] = None
+
+    @field_validator('highlightColor')
+    @classmethod
+    def validate_update_color_hex(cls, v: Optional[str]) -> Optional[str]:
+        if not v:
+            return None
+        clean = v.strip()
+        return clean if re.match(r'^#[0-9a-fA-F]{6}$', clean) else None
+
+    @field_validator('fontFamily')
+    @classmethod
+    def validate_update_font_family(cls, v: Optional[str]) -> Optional[str]:
+        if not v:
+            return None
+        allowed = {'Arial', 'Rubik', 'Inter', 'Impact', 'Courier New', 'Georgia', 'Helvetica', 'Arial Black'}
+        return v.strip() if v.strip() in allowed else None
 
 class ClipFeedbackRequest(BaseModel):
     thumb: Literal['up', 'down']

@@ -41,6 +41,17 @@
   }
   window.isValidYouTubeUrl = isValidYouTubeUrl;
 
+  // Safe HTML escaping helper to prevent XSS when rendering untrusted video/job metadata
+  function escapeHtml(val) {
+    return String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+  window.escapeHtml = escapeHtml;
+
   // Format seconds to mm:ss
   function formatDuration(sec) {
     if (!sec || isNaN(sec)) return '00:00';
@@ -86,7 +97,7 @@
         ${iconBadge}
         <div class="flex flex-col min-w-0">
           <span class="text-[9px] font-mono font-bold tracking-wider uppercase ${tagColor}">${titleTag}</span>
-          <span class="text-xs sm:text-sm font-semibold text-white tracking-tight leading-snug">${message}</span>
+          <span class="text-xs sm:text-sm font-semibold text-white tracking-tight leading-snug">${escapeHtml(message)}</span>
         </div>
       </div>
       <button type="button" onclick="this.closest('#globalPopupNotification').remove()" class="w-6 h-6 rounded-full hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center text-xs font-bold transition-colors cursor-pointer shrink-0 ml-2" title="Dismiss">
@@ -174,20 +185,20 @@
             <div class="flex items-center gap-2.5 min-w-0">
               <div class="w-8 h-8 rounded-xl ${color} flex items-center justify-center font-bold text-xs shrink-0">${icon}</div>
               <div class="min-w-0">
-                <p class="text-xs font-bold text-slate-900 dark:text-white truncate">${item.title}</p>
-                <p class="text-[10px] text-slate-400">${item.format || 'Media'} · ${item.size || 'Saved'}</p>
+                <p class="text-xs font-bold text-slate-900 dark:text-white truncate">${escapeHtml(item.title)}</p>
+                <p class="text-[10px] text-slate-400">${escapeHtml(item.format || 'Media')} · ${escapeHtml(item.size || 'Saved')}</p>
               </div>
             </div>
             <span class="text-[9px] font-mono font-bold text-amber-500 bg-amber-500/10 px-1.5 py-0.5 rounded-full shrink-0">15m</span>
           </div>
           <div class="flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-200/30 dark:border-white/5">
-            <a href="/studio?title=${encodeURIComponent(item.title)}${item.jobId ? '&jobId=' + item.jobId : ''}${fileUrl ? '&fileUrl=' + encodeURIComponent(fileUrl) : ''}" 
+            <a href="/studio?title=${encodeURIComponent(item.title || '')}${item.jobId ? '&jobId=' + encodeURIComponent(item.jobId) : ''}${fileUrl ? '&fileUrl=' + encodeURIComponent(fileUrl) : ''}" 
                class="px-2.5 py-1 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-400 text-[10px] font-bold flex items-center gap-1 transition-all">
               <span>♫</span>
               <span>Open in Studio</span>
             </a>
             ${fileUrl ? `
-              <button type="button" onclick="downloadFileToPc('${fileUrl}', '${item.title.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg btn-blue text-white text-[10px] font-bold flex items-center gap-1 shadow-sm cursor-pointer">
+              <button type="button" data-drawer-dl="${idx}" class="px-2.5 py-1 rounded-lg btn-blue text-white text-[10px] font-bold flex items-center gap-1 shadow-sm cursor-pointer">
                 <span>↓</span>
                 <span>Download</span>
               </button>
@@ -196,6 +207,15 @@
         </div>
       `;
     }).join('');
+    list.querySelectorAll('[data-drawer-dl]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const i = Number(btn.getAttribute('data-drawer-dl'));
+        const item = history[i];
+        if (!item) return;
+        const url = item.fileUrl || (item.jobId ? `/api/v1/jobs/${item.jobId}/file` : '');
+        if (url && window.downloadFileToPc) window.downloadFileToPc(url, item.title || 'download');
+      });
+    });
   }
   window.renderSessionDrawer = renderSessionDrawer;
 

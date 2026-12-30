@@ -131,6 +131,7 @@
       const studioAction = isAudio ? studioLink : `${studioLink} ${trimmerLink} ${clipLink}`;
       const fileUrl = item.fileUrl || (item.jobId ? `/api/v1/jobs/${item.jobId}/file` : '');
 
+      const esc = window.escapeHtml || (s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])));
       const card = document.createElement('div');
       card.className = 'capsule-surface rounded-2xl p-5 border border-white/10 shadow-lg flex flex-col justify-between relative group hover:border-white/20 transition-all';
       card.innerHTML = `
@@ -140,8 +141,8 @@
               ${icon}
             </div>
             <div class="min-w-0">
-              <h3 class="font-bold text-xs text-white truncate" title="${item.title}">${item.title}</h3>
-              <p class="text-[11px] text-slate-400 mt-0.5">${item.format || 'Media'} · ${item.size || 'Session'}</p>
+              <h3 class="font-bold text-xs text-white truncate" title="${esc(item.title)}">${esc(item.title)}</h3>
+              <p class="text-[11px] text-slate-400 mt-0.5">${esc(item.format || 'Media')} · ${esc(item.size || 'Session')}</p>
             </div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
@@ -154,13 +155,15 @@
             ${studioAction}
           </div>
           <div class="flex items-center gap-2">
-            <button type="button" onclick="copyItemTitle('${item.title.replace(/'/g, "\\'")}')" class="text-xs font-semibold text-slate-400 hover:text-white transition-colors cursor-pointer">📋 Copy</button>
-            <button type="button" onclick="downloadItem('${item.title.replace(/'/g, "\\'")}', '${fileUrl}')" class="px-4 py-1 rounded-full btn-pill-blue text-white text-xs font-bold shadow flex items-center gap-1 cursor-pointer transition-all">
+            <button type="button" data-copy-title="${idx}" class="text-xs font-semibold text-slate-400 hover:text-white transition-colors cursor-pointer">📋 Copy</button>
+            <button type="button" data-dl-item="${idx}" class="px-4 py-1 rounded-full btn-pill-blue text-white text-xs font-bold shadow flex items-center gap-1 cursor-pointer transition-all">
               <span>↓</span><span>Save to PC</span>
             </button>
           </div>
         </div>
       `;
+      card.querySelector('[data-copy-title]')?.addEventListener('click', () => copyItemTitle(item.title || ''));
+      card.querySelector('[data-dl-item]')?.addEventListener('click', () => downloadItem(item.title || 'download', fileUrl));
       container.appendChild(card);
     });
 
@@ -195,11 +198,14 @@
   }
 
   function downloadItem(title, fileUrl) {
-    const url = fileUrl || '/static/samples/clip_1.mp4';
+    if (!fileUrl) {
+      if (window.showToast) window.showToast('Download URL expired or unavailable for this item.', 'error');
+      return;
+    }
     if (window.downloadFileToPc) {
-      window.downloadFileToPc(url, title);
+      window.downloadFileToPc(fileUrl, title);
     } else {
-      window.location.href = url;
+      window.location.href = fileUrl;
     }
   }
 </script>

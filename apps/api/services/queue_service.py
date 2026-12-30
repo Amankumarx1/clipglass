@@ -11,6 +11,8 @@ from schemas.jobs import JobCreateRequest, JobEventData
 from schemas.inspect import FriendlyError
 from services.ytdlp_service import sanitize_filename, map_ytdlp_error, validate_youtube_url
 from services.creative_fx_service import apply_post_processing_fx
+from services.process_registry import terminate_job_processes
+from services.redis_store import save_job_snapshot
 from app.config import settings
 
 class JobRecord:
@@ -26,12 +28,16 @@ class JobRecord:
         self.speed: Optional[str] = None
         self.eta: Optional[int] = None
         self.file_path: Optional[str] = None
+        self.subtitle_path: Optional[str] = None
+        self.thumbnail_path: Optional[str] = None
         self.filename: Optional[str] = None
         self.filesize: Optional[int] = None
         self.error: Optional[FriendlyError] = None
         self.cancelled: bool = False
+        self.ip_slot_released: bool = False
+        self._loop: Optional[asyncio.AbstractEventLoop] = None
         self.peaks: Optional[list[float]] = None
-        self.listeners: list[asyncio.Queue] = []
+        self.listeners: list[Any] = []
         self.job_dir = os.path.join(settings.TEMP_STORAGE_DIR, job_id)
 
     def to_event_data(self) -> JobEventData:
@@ -45,14 +51,25 @@ class JobRecord:
             filename=self.filename,
             filesize=self.filesize,
             expiresAt=expires_str,
+            hasSubtitle=bool(self.subtitle_path and os.path.exists(self.subtitle_path)),
+            hasThumbnail=bool(self.thumbnail_path and os.path.exists(self.thumbnail_path)),
             error=self.error
         )
 
     def emit_update(self):
         event = self.to_event_data()
-        for q in list(self.listeners):
+        for item in list(self.listeners):
             try:
-                q.put_nowait(event)
+                if isinstance(item, tuple):
+                    loop, q = item
+                    if loop and not loop.is_closed():
+                        loop.call_soon_threadsafe(q.put_nowait, event)
+                else:
+                    q = item
+                    if self._loop and not self._loop.is_closed():
+                        self._loop.call_soon_threadsafe(q.put_nowait, event)
+                    else:
+                        q.put_nowait(event)
             except Exception:
                 pass
 
@@ -99,10 +116,21 @@ class JobManager:
     def is_expired(self, job_id: str) -> bool:
         return job_id in self.expired_jobs
 
+    def _release_ip_slot(self, record: JobRecord):
+        with self._lock:
+            if record.ip_slot_released:
+                return
+            record.ip_slot_released = True
+            if record.client_ip in self.active_jobs_per_ip:
+                remaining = max(0, self.active_jobs_per_ip[record.client_ip] - 1)
+                if remaining == 0:
+                    self.active_jobs_per_ip.pop(record.client_ip, None)
+                else:
+                    self.active_jobs_per_ip[record.client_ip] = remaining
+
     def create_job(self, request: JobCreateRequest, client_ip: str) -> str:
         job_id = uuid.uuid4().hex
         record = JobRecord(job_id, request, client_ip)
-        os.makedirs(record.job_dir, exist_ok=True)
 
         with self._lock:
             ip_count = self.active_jobs_per_ip.get(client_ip, 0)
@@ -113,10 +141,15 @@ class JobManager:
             if active_total >= settings.MAX_CONCURRENT_JOBS:
                 raise ValueError("Server job capacity is currently full. Please try again shortly.")
 
+            os.makedirs(record.job_dir, exist_ok=True)
             self.jobs[job_id] = record
             self.active_jobs_per_ip[client_ip] = ip_count + 1
 
-        asyncio.create_task(self._run_job_async(record))
+        try:
+            loop = asyncio.get_running_loop()
+            loop.create_task(self._run_job_async(record))
+        except RuntimeError:
+            pass
         return job_id
 
     def get_job(self, job_id: str) -> Optional[JobRecord]:
@@ -128,6 +161,8 @@ class JobManager:
             return False
         record.cancelled = True
         record.state = "cancelled"
+        terminate_job_processes(job_id)
+        save_job_snapshot("job", record.job_id, record.to_event_data().model_dump())
         record.emit_update()
         self._cleanup_job_files(record)
         return True
@@ -138,12 +173,11 @@ class JobManager:
                 shutil.rmtree(record.job_dir, ignore_errors=True)
         except Exception:
             pass
-        with self._lock:
-            if record.client_ip in self.active_jobs_per_ip:
-                self.active_jobs_per_ip[record.client_ip] = max(0, self.active_jobs_per_ip[record.client_ip] - 1)
+        self._release_ip_slot(record)
 
     async def _run_job_async(self, record: JobRecord):
         loop = asyncio.get_running_loop()
+        record._loop = loop
         try:
             # Enforce hard execution timeout preventing hanging worker threads
             max_timeout = settings.MAX_DURATION_SECONDS + 300
@@ -166,6 +200,8 @@ class JobManager:
             record.error = map_ytdlp_error(str(e))
             record.emit_update()
             self._cleanup_job_files(record)
+        finally:
+            self._release_ip_slot(record)
 
     def _execute_download(self, record: JobRecord):
         req = record.request
@@ -174,6 +210,7 @@ class JobManager:
             record.state = "failed"
             record.error = err
             record.emit_update()
+            self._cleanup_job_files(record)
             return
 
         record.state = "downloading"
@@ -286,6 +323,8 @@ class JobManager:
 
         postprocessors = []
 
+        want_thumb = bool(req.thumbnail or req.embedThumbnail)
+
         if req.mode == "video":
             h = req.height or 1080
             container = req.container or "mp4"
@@ -293,15 +332,20 @@ class JobManager:
             ydl_opts["merge_output_format"] = container
             if req.embedMetadata:
                 postprocessors.append({"key": "FFmpegMetadata"})
-            if req.thumbnail:
+            if req.subtitles and req.subtitles.langs and container in ("mp4", "mkv", "webm"):
+                postprocessors.append({"key": "FFmpegEmbedSubtitle"})
+            if want_thumb:
                 ydl_opts["writethumbnail"] = True
-                postprocessors.append({"key": "EmbedThumbnail"})
+                if container == "mp4":
+                    postprocessors.append({"key": "EmbedThumbnail", "already_have_thumbnail": bool(req.thumbnail)})
 
         elif req.mode == "video_only":
             h = req.height or 1080
             container = req.container or "mp4"
             ydl_opts["format"] = f"bv*[height<={h}]"
             ydl_opts["merge_output_format"] = container
+            if want_thumb:
+                ydl_opts["writethumbnail"] = True
 
         elif req.mode == "audio":
             ydl_opts["format"] = "ba/b"
@@ -323,12 +367,14 @@ class JobManager:
 
             if req.embedMetadata:
                 postprocessors.append({"key": "FFmpegMetadata"})
-            if req.thumbnail and audio_format in ("mp3", "m4a", "flac"):
+            if want_thumb:
                 ydl_opts["writethumbnail"] = True
-                postprocessors.append({"key": "EmbedThumbnail"})
+                if audio_format in ("mp3", "m4a", "flac"):
+                    postprocessors.append({"key": "EmbedThumbnail", "already_have_thumbnail": bool(req.thumbnail)})
 
         if req.subtitles and req.subtitles.langs:
             ydl_opts["writesubtitles"] = True
+            ydl_opts["writeautomaticsub"] = True
             ydl_opts["subtitleslangs"] = req.subtitles.langs
             ydl_opts["subtitlesformat"] = req.subtitles.format
 
@@ -341,19 +387,44 @@ class JobManager:
                 if not info:
                     raise Exception("Unable to extract video streams.")
 
-                files = [
+                all_files = [
                     f for f in os.listdir(record.job_dir)
                     if os.path.isfile(os.path.join(record.job_dir, f)) and not f.endswith((".part", ".ytdl", ".temp"))
                 ]
-                if not files:
+                sub_exts = (".srt", ".vtt", ".ass", ".lrc")
+                img_exts = (".jpg", ".jpeg", ".png", ".webp")
+                media_files = [f for f in all_files if not f.lower().endswith(sub_exts + img_exts)]
+                if not media_files:
                     raise Exception("Processed file could not be generated.")
 
-                chosen_file = max(files, key=lambda f: os.path.getsize(os.path.join(record.job_dir, f)))
+                chosen_file = max(media_files, key=lambda f: os.path.getsize(os.path.join(record.job_dir, f)))
                 file_path = os.path.join(record.job_dir, chosen_file)
 
                 ext = chosen_file.split(".")[-1]
                 custom_name = sanitize_filename(req.filename) if req.filename else sanitize_filename(info.get("title", "clipglass"))
                 final_name = f"{custom_name}.{ext}"
+
+                sub_candidates = [f for f in all_files if f.lower().endswith(sub_exts)]
+                if sub_candidates:
+                    sub_src = os.path.join(record.job_dir, sub_candidates[0])
+                    sub_ext = sub_candidates[0].rsplit(".", 1)[-1].lower()
+                    sub_dest = os.path.join(record.job_dir, f"{custom_name}.{sub_ext}")
+                    if sub_src != sub_dest:
+                        if os.path.exists(sub_dest):
+                            os.remove(sub_dest)
+                        os.rename(sub_src, sub_dest)
+                    record.subtitle_path = sub_dest
+
+                img_candidates = [f for f in all_files if f.lower().endswith(img_exts)]
+                if img_candidates:
+                    img_src = os.path.join(record.job_dir, img_candidates[0])
+                    img_ext = img_candidates[0].rsplit(".", 1)[-1].lower()
+                    img_dest = os.path.join(record.job_dir, f"{custom_name}.{img_ext}")
+                    if img_src != img_dest:
+                        if os.path.exists(img_dest):
+                            os.remove(img_dest)
+                        os.rename(img_src, img_dest)
+                    record.thumbnail_path = img_dest
 
                 final_path = os.path.join(record.job_dir, final_name)
                 if file_path != final_path:
@@ -391,6 +462,8 @@ class JobManager:
                         record.peaks = compute_peaks_from_file(record.file_path, 800)
                     except Exception:
                         pass
+                self._release_ip_slot(record)
+                save_job_snapshot("job", record.job_id, record.to_event_data().model_dump())
                 record.emit_update()
 
         except Exception as e:

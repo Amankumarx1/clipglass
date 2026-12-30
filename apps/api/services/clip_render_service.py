@@ -2,11 +2,12 @@ import os
 import subprocess
 import json
 import zipfile
-from typing import Optional, List, Dict, Any, Tuple
+from typing import Optional, List, Dict, Any, Tuple, Callable
 from schemas.clip import ClipMoment, TranscriptWord
 from services.ass_caption_service import generate_ass_subtitles
 from services.face_tracking_service import build_reframe_filter
 from services.polish_pack_service import apply_polish_bumpers
+from services.process_registry import run_cancellable_subprocess
 
 _DETECTED_ENCODER = None
 
@@ -174,7 +175,9 @@ def render_clip_segment(
     clip: ClipMoment,
     width: int = 1920,
     height: int = 1080,
-    seek_start: Optional[float] = None
+    seek_start: Optional[float] = None,
+    job_id: Optional[str] = None,
+    cancel_check: Optional[Callable[[], bool]] = None,
 ) -> Tuple[bool, Optional[str], Optional[str]]:
     """
     Renders trimmed, reframed 9:16 vertical video with burned ASS subtitles, opening hook title,
@@ -214,7 +217,12 @@ def render_clip_segment(
         clip_offset=clip.start,
         hook_title=clip.hook,
         hook_duration=3.5,
-        duration=dur
+        duration=dur,
+        font_family=getattr(clip, 'fontFamily', None),
+        font_size=getattr(clip, 'fontSize', None),
+        vertical_pos=getattr(clip, 'verticalPos', None),
+        highlight_color=getattr(clip, 'highlightColor', None),
+        animation_style=getattr(clip, 'animationStyle', 'bounce'),
     )
     generate_srt_subtitles(
         words_to_burn,
@@ -277,27 +285,37 @@ def render_clip_segment(
     # Pass relative ass path to avoid Windows backslash / colon escaping issues in FFmpeg
     rel_ass = ass_filename.replace('\\', '/')
 
+    audio_filter_args = ["-af", "loudnorm=I=-14:LRA=11:TP=-1.5"] if getattr(clip, 'audioPolish', True) else []
+
+    # Optional subtle kinetic punch-in zoom crop when kineticPunch / smartZoom is toggled on in Editor
+    punch_filter = ""
+    if getattr(clip, 'kineticPunch', False):
+        # Smooth 5% breathing zoom over clip runtime preserving 1080x1920 output geometry
+        punch_filter = ",crop=iw*0.95:ih*0.95:(iw-ow)/2:(ih-oh)/2,scale=1080:1920"
+
     if is_complex:
         # Split screen has [v] output tag
-        filter_complex = f"{reframe_filter};[v]ass={rel_ass}[final_v]"
+        filter_complex = f"{reframe_filter};[v]ass={rel_ass}{punch_filter}[final_v]"
         cmd = [
             "ffmpeg", "-y",
             "-ss", input_start, "-t", str(dur),
             "-i", input_file,
             "-filter_complex", filter_complex,
             "-map", "[final_v]", "-map", "0:a?",
+            *audio_filter_args,
             "-c:v", encoder,
             "-c:a", "aac", "-b:a", "192k",
             out_filename
         ]
     else:
         # Simple vf chain
-        vf_chain = f"{reframe_filter},ass={rel_ass}"
+        vf_chain = f"{reframe_filter},ass={rel_ass}{punch_filter}"
         cmd = [
             "ffmpeg", "-y",
             "-ss", input_start, "-t", str(dur),
             "-i", input_file,
             "-vf", vf_chain,
+            *audio_filter_args,
             "-c:v", encoder,
             "-c:a", "aac", "-b:a", "192k",
             out_filename
@@ -307,16 +325,24 @@ def render_clip_segment(
         cmd.extend(["-preset", "fast", "-crf", "22"])
 
     try:
-        # Run inside job_dir so relative file paths resolve cleanly
-        proc = subprocess.run(cmd, cwd=job_dir, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=180)
-        if proc.returncode == 0 and os.path.exists(out_path) and os.path.getsize(out_path) > 1000:
+        # Run inside job_dir with cancellable subprocess handle so cancel kills FFmpeg immediately
+        rc, stderr_tail, was_cancelled = run_cancellable_subprocess(
+            cmd,
+            job_id=job_id,
+            cancel_check=cancel_check,
+            cwd=job_dir,
+            timeout=180,
+        )
+        if was_cancelled:
+            return False, None, "Render cancelled by user."
+        if rc == 0 and os.path.exists(out_path) and os.path.getsize(out_path) > 1000:
             # 4. Apply Polish Pack Bumpers if requested
             if clip.polishStyle and clip.polishStyle != 'none':
                 apply_polish_bumpers(out_path, clip.polishStyle, out_path)
 
             return True, out_path, None
         else:
-            err_msg = proc.stderr[-400:] if proc.stderr else "FFmpeg failed without stderr."
+            err_msg = stderr_tail or "FFmpeg failed without stderr."
             return False, None, err_msg
     except Exception as e:
         return False, None, str(e)

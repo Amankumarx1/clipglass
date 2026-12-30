@@ -13,6 +13,14 @@ def format_ass_time(seconds: float) -> str:
         cs = 99
     return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
 
+def _hex_to_ass_bgr(hex_color: Optional[str]) -> Optional[str]:
+    if not hex_color or not re.match(r'^#[0-9a-fA-F]{6}$', hex_color.strip()):
+        return None
+    h = hex_color.strip().lstrip('#')
+    r, g, b = h[0:2].upper(), h[2:4].upper(), h[4:6].upper()
+    return f"&H00{b}{g}{r}&"
+
+
 def generate_ass_subtitles(
     words: List[TranscriptWord],
     out_path: str,
@@ -20,7 +28,12 @@ def generate_ass_subtitles(
     clip_offset: float = 0.0,
     hook_title: Optional[str] = None,
     hook_duration: float = 3.5,
-    duration: float = 30.0
+    duration: float = 30.0,
+    font_family: Optional[str] = None,
+    font_size: Optional[int] = None,
+    vertical_pos: Optional[int] = None,
+    highlight_color: Optional[str] = None,
+    animation_style: Optional[str] = 'bounce',
 ) -> str:
     """
     Generates a word-synced Advanced SubStation Alpha (.ass) subtitle file
@@ -162,7 +175,18 @@ def generate_ass_subtitles(
         }
     }
 
-    conf = styles.get(preset, styles['viral_pop'])
+    conf = dict(styles.get(preset, styles['viral_pop']))
+    if font_family:
+        conf['font'] = font_family
+    if font_size is not None:
+        # Scale editor px control (16..48px) onto 1080x1920 PlayRes coordinates
+        conf['fontsize'] = max(24, min(110, int(round(font_size * 1.65))))
+    if vertical_pos is not None:
+        # vertical_pos is % from top; ASS bottom Alignment=2 MarginV measures distance from bottom
+        conf['margin_v'] = max(80, min(1500, int(round((100 - vertical_pos) / 100.0 * 1920))))
+    ass_hi = _hex_to_ass_bgr(highlight_color)
+    if ass_hi:
+        conf['secondary_color'] = ass_hi
 
     header = f"""[Script Info]
 ScriptType: v4.00+
@@ -234,8 +258,19 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         c_start = max(0.0, chunk[0].start - actual_offset)
         c_end = max(c_start + 0.3, chunk[-1].end - actual_offset)
 
-        # Word-level timing highlights
-        dialogue_text = ""
+        # Word-level timing highlights + animation style override tags
+        anim = (animation_style or 'bounce').strip().lower()
+        anim_prefix = ""
+        if anim == 'bounce':
+            anim_prefix = "{\\fscx85\\fscy85\\t(0,110,\\fscx108\\fscy108)\\t(110,220,\\fscx100\\fscy100)}"
+        elif anim == 'glow':
+            anim_prefix = "{\\blur3\\t(0,180,\\blur1)}"
+        elif anim == 'glitch':
+            anim_prefix = "{\\frz-2\\t(0,90,\\frz2)\\t(90,180,\\frz0)}"
+        elif anim == 'typewriter':
+            anim_prefix = "{\\fad(120,0)}"
+
+        dialogue_text = anim_prefix
         for w in chunk:
             dur_cs = max(10, int(round((w.end - w.start) * 100)))
             clean_w = re.sub(r'[\r\n{}]+', '', w.word).strip()

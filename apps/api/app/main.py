@@ -1,4 +1,5 @@
 import asyncio
+import os
 from pathlib import Path
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
@@ -8,6 +9,18 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.config import settings
+
+if getattr(settings, "SENTRY_DSN", ""):
+    try:
+        import sentry_sdk
+        sentry_sdk.init(
+            dsn=settings.SENTRY_DSN,
+            environment=getattr(settings, "ENVIRONMENT", "development"),
+            traces_sample_rate=0.1,
+        )
+    except ImportError:
+        pass
+
 from routers import inspect, jobs, health, explainer, clip, web_pages
 from services.sweeper_service import run_cleanup_sweeper, clean_stale_storage_on_startup
 
@@ -43,13 +56,19 @@ allowed_origins = [
     "http://127.0.0.1:3000",
     *(settings.allowed_origins_list or [])
 ]
+for _vercel_env_var in ("VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL"):
+    _v_host = os.environ.get(_vercel_env_var, "").strip()
+    if _v_host:
+        _v_origin = _v_host if _v_host.startswith("http") else f"https://{_v_host}"
+        if _v_origin not in allowed_origins:
+            allowed_origins.append(_v_origin)
 is_wildcard = "*" in allowed_origins
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins if not is_wildcard else ["*"],
     allow_credentials=not is_wildcard,
-    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 app.add_middleware(GZipMiddleware, minimum_size=1000)

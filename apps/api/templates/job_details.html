@@ -28,12 +28,12 @@
     <!-- Left: Circular Gauge & Metadata Capsule -->
     <div class="lg:col-span-5 capsule-surface rounded-3xl p-6 sm:p-8 flex flex-col items-center justify-center text-center relative border border-white/10">
       <!-- Circular Progress Ring -->
-      <div class="progress-dial mb-6" style="--p: 75%;">
-        <span id="jobPercentText" class="text-2xl font-black text-white">75%</span>
+      <div class="progress-dial mb-6" style="--p: 0%;">
+        <span id="jobPercentText" class="text-2xl font-black text-white">0%</span>
       </div>
 
-      <h2 id="jobStatusTitle" class="text-xl font-bold text-white mb-1">Processing...</h2>
-      <p class="text-xs text-blue-400 font-mono mb-6" id="jobEtaText">ETA: 00:00:45</p>
+      <h2 id="jobStatusTitle" class="text-xl font-bold text-white mb-1">Queued / Inspecting...</h2>
+      <p class="text-xs text-blue-400 font-mono mb-6" id="jobEtaText">ETA: --:--</p>
 
       <div class="w-full p-4 rounded-2xl bg-[#101113]/70 border border-white/5 flex flex-col gap-2.5 text-left text-xs">
         <div class="flex justify-between">
@@ -42,11 +42,11 @@
         </div>
         <div class="flex justify-between">
           <span class="text-slate-400 font-medium">Media Output</span>
-          <span class="text-slate-200">MP4 • 1080p (60fps)</span>
+          <span class="text-slate-200 truncate max-w-[180px]" id="jobOutputLabel">Preparing...</span>
         </div>
         <div class="flex justify-between">
-          <span class="text-slate-400 font-medium">Started</span>
-          <span class="text-slate-200">2 min ago</span>
+          <span class="text-slate-400 font-medium">File Size</span>
+          <span class="text-slate-200 font-mono" id="jobSizeLabel">--</span>
         </div>
         <div class="flex justify-between">
           <span class="text-slate-400 font-medium">Retention</span>
@@ -61,47 +61,44 @@
         <h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-6">Processing Pipeline</h3>
         <div class="flex flex-col gap-6 relative">
           <!-- Stage 1 -->
-          <div class="flex items-start gap-4">
-            <div class="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 flex items-center justify-center font-bold text-xs shrink-0">✓</div>
+          <div class="flex items-start gap-4" id="stageRowQueued">
+            <div id="stageIconQueued" class="w-8 h-8 rounded-full bg-white/5 border border-white/20 text-slate-400 flex items-center justify-center font-bold text-xs shrink-0">●</div>
             <div>
-              <div class="text-sm font-bold text-white">Analyzing Media</div>
-              <div class="text-xs text-slate-400">Demuxing video/audio streams and verifying audio bitrates</div>
+              <div class="text-sm font-bold text-white">Queued &amp; Validating</div>
+              <div class="text-xs text-slate-400">Verifying YouTube source streams and security allowlist</div>
             </div>
           </div>
 
-          <!-- Connecting Line -->
-          <div class="w-0.5 h-6 bg-emerald-500/40 ml-4 -my-4"></div>
+          <div class="w-0.5 h-6 bg-white/10 ml-4 -my-4"></div>
 
           <!-- Stage 2 -->
-          <div class="flex items-start gap-4">
-            <div class="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 flex items-center justify-center font-bold text-xs shrink-0">✓</div>
+          <div class="flex items-start gap-4 opacity-50" id="stageRowDownload">
+            <div id="stageIconDownload" class="w-8 h-8 rounded-full bg-white/5 border border-white/20 text-slate-400 flex items-center justify-center font-bold text-xs shrink-0">○</div>
             <div>
-              <div class="text-sm font-bold text-white">Applying Effects</div>
-              <div class="text-xs text-slate-400">Modular rack filtergraph: Reverb, Stereo Width &amp; Dynamic EQ</div>
+              <div class="text-sm font-bold text-white">Downloading Stream</div>
+              <div class="text-xs text-slate-400">Streaming video/audio segments with real-time byte telemetry</div>
             </div>
           </div>
 
-          <!-- Connecting Line -->
-          <div class="w-0.5 h-6 bg-blue-500/40 ml-4 -my-4"></div>
+          <div class="w-0.5 h-6 bg-white/10 ml-4 -my-4"></div>
 
-          <!-- Stage 3 (Active) -->
-          <div class="flex items-start gap-4">
-            <div class="w-8 h-8 rounded-full bg-blue-500 text-white flex items-center justify-center font-bold text-xs shrink-0 animate-pulse">●</div>
+          <!-- Stage 3 -->
+          <div class="flex items-start gap-4 opacity-50" id="stageRowMerge">
+            <div id="stageIconMerge" class="w-8 h-8 rounded-full bg-white/5 border border-white/20 text-slate-400 flex items-center justify-center font-bold text-xs shrink-0">○</div>
             <div>
-              <div class="text-sm font-bold text-blue-400">Rendering Output</div>
-              <div class="text-xs text-slate-300">H.264 video re-encode with AAC 320 kbps spatial audio</div>
+              <div class="text-sm font-bold text-white">Merging &amp; Converting</div>
+              <div class="text-xs text-slate-400">FFmpeg muxing, trimming, metadata tagging, or waveform analysis</div>
             </div>
           </div>
 
-          <!-- Connecting Line -->
           <div class="w-0.5 h-6 bg-white/10 ml-4 -my-4"></div>
 
           <!-- Stage 4 -->
-          <div class="flex items-start gap-4 opacity-50">
-            <div class="w-8 h-8 rounded-full bg-white/5 border border-white/20 text-slate-400 flex items-center justify-center font-bold text-xs shrink-0">○</div>
+          <div class="flex items-start gap-4 opacity-50" id="stageRowReady">
+            <div id="stageIconReady" class="w-8 h-8 rounded-full bg-white/5 border border-white/20 text-slate-400 flex items-center justify-center font-bold text-xs shrink-0">○</div>
             <div>
-              <div class="text-sm font-bold text-slate-300">Finalizing</div>
-              <div class="text-xs text-slate-500">Faststart MP4 container atom serialization</div>
+              <div class="text-sm font-bold text-white">Ready to Save</div>
+              <div class="text-xs text-slate-400">Served directly from ephemeral storage (15-min TTL)</div>
             </div>
           </div>
         </div>
@@ -153,8 +150,33 @@
     window.location.href = '/jobs';
   }
 
-  // Connect to SSE stream if available
-  if (currentJobId && currentJobId !== '#CLG-7364') {
+  // Connect to SSE stream if real 32-char job ID
+  function updatePipelineStepper(state) {
+    const order = ['queued', 'downloading', 'merging', 'ready'];
+    const mapState = state === 'converting' ? 'merging' : state;
+    const activeIdx = order.indexOf(mapState);
+    const ids = ['Queued', 'Download', 'Merge', 'Ready'];
+    ids.forEach((suffix, idx) => {
+      const row = document.getElementById('stageRow' + suffix);
+      const icon = document.getElementById('stageIcon' + suffix);
+      if (!row || !icon) return;
+      if (state === 'ready' || (activeIdx !== -1 && idx < activeIdx)) {
+        row.classList.remove('opacity-50');
+        icon.className = 'w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 flex items-center justify-center font-bold text-xs shrink-0';
+        icon.textContent = '✓';
+      } else if (idx === activeIdx) {
+        row.classList.remove('opacity-50');
+        icon.className = 'w-8 h-8 rounded-full bg-blue-500 text-white flex items-center justify-center font-bold text-xs shrink-0 animate-pulse';
+        icon.textContent = '●';
+      } else {
+        row.classList.add('opacity-50');
+        icon.className = 'w-8 h-8 rounded-full bg-white/5 border border-white/20 text-slate-400 flex items-center justify-center font-bold text-xs shrink-0';
+        icon.textContent = '○';
+      }
+    });
+  }
+
+  if (currentJobId && /^[a-fA-F0-9]{32}$/.test(currentJobId)) {
     try {
       const evtSource = new EventSource(`/api/v1/jobs/${currentJobId}/events`);
       const handleData = (data) => {
@@ -164,21 +186,33 @@
         const txt = document.getElementById('jobPercentText');
         if (txt) txt.textContent = pct + '%';
 
+        if (data.filename && document.getElementById('jobOutputLabel')) {
+          document.getElementById('jobOutputLabel').textContent = data.filename;
+        }
+        if (data.filesize && document.getElementById('jobSizeLabel')) {
+          document.getElementById('jobSizeLabel').textContent = `${(data.filesize / (1024 * 1024)).toFixed(1)} MB`;
+        }
+        updatePipelineStepper(data.state);
+
         if (data.state === 'ready' || data.status === 'completed') {
           const title = document.getElementById('jobStatusTitle');
           if (title) title.textContent = 'Completed';
           const eta = document.getElementById('jobEtaText');
           if (eta) eta.textContent = 'Ready for download';
           evtSource.close();
-        } else if (data.state === 'failed') {
+        } else if (data.state === 'failed' || data.state === 'cancelled') {
           const title = document.getElementById('jobStatusTitle');
-          if (title) title.textContent = 'Failed';
+          if (title) title.textContent = data.state === 'cancelled' ? 'Cancelled' : 'Failed';
           const eta = document.getElementById('jobEtaText');
-          if (eta) eta.textContent = (data.error && data.error.explanation) || 'Execution failed';
+          if (eta) eta.textContent = (data.error && data.error.explanation) || (data.state === 'cancelled' ? 'Job cancelled' : 'Execution failed');
           evtSource.close();
-        } else if (data.eta !== null && data.eta !== undefined) {
-          const eta = document.getElementById('jobEtaText');
-          if (eta) eta.textContent = `ETA: 00:${String(data.eta).padStart(2, '0')}`;
+        } else {
+          const title = document.getElementById('jobStatusTitle');
+          if (title) title.textContent = String(data.state || 'processing').toUpperCase();
+          if (data.eta !== null && data.eta !== undefined) {
+            const eta = document.getElementById('jobEtaText');
+            if (eta) eta.textContent = `ETA: 00:${String(data.eta).padStart(2, '0')}${data.speed ? ' · ' + data.speed : ''}`;
+          }
         }
       };
 

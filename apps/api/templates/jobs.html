@@ -143,11 +143,13 @@
         return;
       }
 
+      const esc = window.escapeHtml || (s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])));
       jobs.forEach(job => {
         const percent = Math.round(job.percent || 0);
         const isCompleted = job.state === 'ready';
         const isFailed = job.state === 'failed' || job.state === 'cancelled';
         const isActive = !isCompleted && !isFailed;
+        const safeId = esc(job.jobId);
 
         const card = document.createElement('div');
 
@@ -158,19 +160,19 @@
             <div class="flex items-center justify-between text-xs">
               <div class="flex items-center gap-2.5">
                 <span class="w-2 h-2 rounded-full bg-blue-500 animate-ping"></span>
-                <span class="font-bold text-white">${job.title || 'Processing Media...'}</span>
-                <span class="px-2.5 py-0.5 rounded-full bg-blue-500/15 text-blue-400 text-[10px] font-bold border border-blue-500/20">${job.format || 'MP4'}</span>
+                <span class="font-bold text-white">${esc(job.title || 'Processing Media...')}</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-blue-500/15 text-blue-400 text-[10px] font-bold border border-blue-500/20">${esc(job.format || 'MP4')}</span>
               </div>
               <div class="flex items-center gap-2">
-                <a href="/jobs/${job.jobId}" class="px-3 py-1 rounded-full bg-white/5 hover:bg-white/10 text-white text-[11px] font-bold border border-white/10 transition-all">View</a>
-                <button type="button" onclick="cancelJob('${job.jobId}')" title="Cancel job" class="w-7 h-7 rounded-full bg-white/5 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 flex items-center justify-center text-xs transition-colors">✕</button>
+                <a href="/jobs/${safeId}" class="px-3 py-1 rounded-full bg-white/5 hover:bg-white/10 text-white text-[11px] font-bold border border-white/10 transition-all">View</a>
+                <button type="button" onclick="cancelJob('${safeId}')" title="Cancel job" class="w-7 h-7 rounded-full bg-white/5 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 flex items-center justify-center text-xs transition-colors">✕</button>
               </div>
             </div>
             <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden">
               <div class="h-full bg-gradient-to-r from-blue-500 to-indigo-500 transition-all duration-300" style="width: ${percent}%"></div>
             </div>
             <div class="flex items-center justify-between text-[11px] text-slate-400 font-mono">
-              <span>Speed: ${job.speed || 'Processing...'} ${job.eta !== null && job.eta !== undefined ? '· ETA: 00:' + String(job.eta).padStart(2, '0') : ''}</span>
+              <span>Speed: ${esc(job.speed || 'Processing...')} ${job.eta !== null && job.eta !== undefined ? '· ETA: 00:' + String(job.eta).padStart(2, '0') : ''}</span>
               <span class="text-blue-400 font-bold">${percent}%</span>
             </div>
           `;
@@ -180,26 +182,29 @@
           card.innerHTML = `
             <div class="flex items-center gap-2.5 min-w-0">
               <span class="w-5 h-5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center justify-center text-[10px] font-bold shrink-0">✓</span>
-              <span class="font-bold text-white truncate">${job.title || 'Completed Media'}</span>
-              <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[10px] font-bold border border-emerald-500/20 shrink-0">${job.format || 'READY'}</span>
+              <span class="font-bold text-white truncate">${esc(job.title || 'Completed Media')}</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[10px] font-bold border border-emerald-500/20 shrink-0">${esc(job.format || 'READY')}</span>
             </div>
             <div class="flex items-center gap-2 shrink-0 flex-wrap">
-              <a href="/studio?title=${encodeURIComponent(job.title || '')}&jobId=${job.jobId}" class="px-3 py-1 rounded-full bg-purple-500/10 text-purple-400 hover:bg-purple-500/20 border border-purple-500/20 text-[11px] font-bold transition-all">♫ Studio</a>
+              <a href="/studio?title=${encodeURIComponent(job.title || '')}&jobId=${encodeURIComponent(job.jobId)}" class="px-3 py-1 rounded-full bg-purple-500/10 text-purple-400 hover:bg-purple-500/20 border border-purple-500/20 text-[11px] font-bold transition-all">♫ Studio</a>
               <a href="/video-trimmer?title=${encodeURIComponent(job.title || '')}" class="px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 border border-emerald-500/20 text-[11px] font-bold transition-all">✂ Trimmer</a>
-              <a href="/jobs/${job.jobId}" class="px-3 py-1 rounded-full bg-white/5 hover:bg-white/10 text-white text-[11px] font-bold border border-white/10 transition-all">View</a>
-              <button type="button" onclick="downloadFileToPc('/api/v1/jobs/${job.jobId}/file', '${(job.title || 'clipglass_download').replace(/'/g, "\\'")}')" class="px-4 py-1 rounded-full btn-pill-blue text-xs font-bold cursor-pointer transition-all">↓ Save</button>
+              <a href="/jobs/${safeId}" class="px-3 py-1 rounded-full bg-white/5 hover:bg-white/10 text-white text-[11px] font-bold border border-white/10 transition-all">View</a>
+              <button type="button" data-save-job="1" class="px-4 py-1 rounded-full btn-pill-blue text-xs font-bold cursor-pointer transition-all">↓ Save</button>
             </div>
           `;
+          card.querySelector('[data-save-job]')?.addEventListener('click', () => {
+            if (window.downloadFileToPc) window.downloadFileToPc(`/api/v1/jobs/${job.jobId}/file`, job.title || 'clipglass_download');
+          });
         } else {
           // Failed Job Card
           card.className = 'p-4 rounded-2xl bg-[#101113]/50 border border-rose-500/20 flex items-center justify-between text-xs';
           card.innerHTML = `
             <div class="flex items-center gap-2.5">
               <span class="w-5 h-5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30 flex items-center justify-center text-[10px] font-bold">✕</span>
-              <span class="font-bold text-white">${job.title || 'Failed Job'}</span>
+              <span class="font-bold text-white">${esc(job.title || 'Failed Job')}</span>
               <span class="px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-400 text-[10px] font-bold border border-rose-500/20">FAILED</span>
             </div>
-            <span class="text-rose-400 text-xs">${(job.error && job.error.explanation) || 'Error during processing'}</span>
+            <span class="text-rose-400 text-xs">${esc((job.error && job.error.explanation) || 'Error during processing')}</span>
           `;
         }
 

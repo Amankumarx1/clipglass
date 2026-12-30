@@ -83,6 +83,7 @@ def track_faces_opencv_or_mediapipe(
             detector = None
 
     last_detected_center = float(width / 2)
+    prev_mouth_patches: List[Tuple[float, Any]] = []
 
     for i in range(total_samples):
         t_sec = start_time + (i * dt)
@@ -93,17 +94,48 @@ def track_faces_opencv_or_mediapipe(
             closest_shift = min(simulated_shifts, key=lambda s: abs(s[0] - (i * dt)))
             detected_center = closest_shift[1]
         elif cap is not None and detector is not None:
-            # Real OpenCV YuNet detection on actual video frames
+            # Real OpenCV YuNet detection on actual video frames with active-speaker mouth-motion scoring
             frame_idx = int(t_sec * fps)
             cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx)
             ret, frame = cap.read()
             detected_center = last_detected_center
             if ret and frame is not None:
-                detector.setInputSize((frame.shape[1], frame.shape[0]))
+                fh, fw = frame.shape[:2]
+                detector.setInputSize((fw, fh))
                 _, faces = detector.detect(frame)
                 if faces is not None and len(faces) > 0:
-                    # Pick largest face (primary active speaker in focus)
-                    best_face = max(faces, key=lambda f: f[2] * f[3])
+                    if len(faces) == 1:
+                        best_face = faces[0]
+                    else:
+                        # Combine face area with mouth-landmark pixel motion variance when 2+ faces exist
+                        best_face = faces[0]
+                        best_activity = -1.0
+                        next_patches: List[Tuple[float, Any]] = []
+                        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+                        for face in faces:
+                            fx, fy, fbw, fbh = float(face[0]), float(face[1]), float(face[2]), float(face[3])
+                            cx = fx + fbw / 2.0
+                            # YuNet indices 10..13 are mouth corners (rmx, rmy, lmx, lmy)
+                            rmx, rmy = float(face[10]), float(face[11])
+                            lmx, lmy = float(face[12]), float(face[13])
+                            mx1 = max(0, int(min(rmx, lmx) - fbw * 0.08))
+                            mx2 = min(fw, int(max(rmx, lmx) + fbw * 0.08))
+                            my1 = max(0, int(min(rmy, lmy) - fbh * 0.08))
+                            my2 = min(fh, int(max(rmy, lmy) + fbh * 0.14))
+                            motion_score = 0.0
+                            if mx2 > mx1 + 2 and my2 > my1 + 2:
+                                patch = cv2.resize(gray[my1:my2, mx1:mx2], (24, 16))
+                                prev = min(prev_mouth_patches, key=lambda p: abs(p[0] - cx), default=None)
+                                if prev is not None and abs(prev[0] - cx) < fw * 0.15:
+                                    diff = cv2.absdiff(patch, prev[1])
+                                    motion_score = float(diff.mean())
+                                next_patches.append((cx, patch))
+                            area_norm = (fbw * fbh) / max(1.0, fw * fh)
+                            activity = motion_score * 2.5 + area_norm * 40.0
+                            if activity > best_activity:
+                                best_activity = activity
+                                best_face = face
+                        prev_mouth_patches = next_patches
                     detected_center = best_face[0] + best_face[2] / 2.0
                     last_detected_center = detected_center
         else:

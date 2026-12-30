@@ -110,6 +110,24 @@
 
       <div
         class="bg-[#12131a] rounded-3xl p-6 sm:p-8 border border-white/10 shadow-2xl flex flex-col gap-6">
+      <!-- 0. Quick One-Click Presets -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <label class="text-[10px] font-semibold text-[#8B8D98] uppercase tracking-[0.14em]">Quick Presets</label>
+          <span id="presetStateBadge" class="text-[10px] font-mono text-slate-400">Custom</span>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" onclick="applyQuickPreset('best_1080p', this)"
+            class="preset-chip px-3 py-1 rounded-full text-[11px] font-semibold bg-[#0e0f16] text-slate-300 hover:text-white border border-white/10 transition-all">⚡ 1080p MP4</button>
+          <button type="button" onclick="applyQuickPreset('podcast_mp3', this)"
+            class="preset-chip px-3 py-1 rounded-full text-[11px] font-semibold bg-[#0e0f16] text-slate-300 hover:text-white border border-white/10 transition-all">🎙 Podcast MP3</button>
+          <button type="button" onclick="applyQuickPreset('flac_master', this)"
+            class="preset-chip px-3 py-1 rounded-full text-[11px] font-semibold bg-[#0e0f16] text-slate-300 hover:text-white border border-white/10 transition-all">💎 FLAC Lossless</button>
+          <button type="button" onclick="applyQuickPreset('4k_master', this)"
+            class="preset-chip px-3 py-1 rounded-full text-[11px] font-semibold bg-[#0e0f16] text-slate-300 hover:text-white border border-white/10 transition-all">🎬 4K Master</button>
+        </div>
+      </div>
+
       <!-- 1. Mode Selection (3 Compact Mode Pills) -->
       <div>
         <label class="text-[10px] font-semibold text-[#8B8D98] uppercase tracking-[0.14em] block mb-2.5">Download
@@ -135,16 +153,26 @@
         <div>
           <label class="text-[10px] font-semibold text-[#8B8D98] uppercase tracking-[0.14em] block mb-2">Video
             Quality</label>
-          <div class="flex flex-wrap gap-2">
-            <button type="button" onclick="selectQuality('best')"
+          <div id="videoQualityGroup" class="flex flex-wrap gap-2">
+            <button type="button" onclick="selectQuality('best')" data-q="best"
               class="quality-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#ff5a1f]/20 text-white border border-[#ff5a1f]/50">Best
               Available</button>
-            <button type="button" onclick="selectQuality('1080p')"
+            <button type="button" onclick="selectQuality('2160p')" data-q="2160p"
+              class="quality-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0e0f16] text-[#8B8D98] hover:text-white border border-white/10">2160p 4K</button>
+            <button type="button" onclick="selectQuality('1440p')" data-q="1440p"
+              class="quality-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0e0f16] text-[#8B8D98] hover:text-white border border-white/10">1440p 2K</button>
+            <button type="button" onclick="selectQuality('1080p')" data-q="1080p"
               class="quality-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0e0f16] text-[#8B8D98] hover:text-white border border-white/10">1080p</button>
-            <button type="button" onclick="selectQuality('720p')"
+            <button type="button" onclick="selectQuality('720p')" data-q="720p"
               class="quality-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0e0f16] text-[#8B8D98] hover:text-white border border-white/10">720p</button>
-            <button type="button" onclick="selectQuality('480p')"
+            <button type="button" onclick="selectQuality('480p')" data-q="480p"
               class="quality-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0e0f16] text-[#8B8D98] hover:text-white border border-white/10">480p</button>
+            <button type="button" onclick="selectQuality('360p')" data-q="360p"
+              class="quality-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0e0f16] text-[#8B8D98] hover:text-white border border-white/10">360p</button>
+            <button type="button" onclick="selectQuality('240p')" data-q="240p"
+              class="quality-btn hidden px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0e0f16] text-[#8B8D98] hover:text-white border border-white/10">240p</button>
+            <button type="button" onclick="selectQuality('144p')" data-q="144p"
+              class="quality-btn hidden px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0e0f16] text-[#8B8D98] hover:text-white border border-white/10">144p</button>
           </div>
         </div>
 
@@ -159,9 +187,12 @@
             </select>
           </div>
           <div>
-            <label class="text-[10px] font-semibold text-[#8B8D98] uppercase tracking-[0.14em] block mb-1.5">Custom
-              Filename</label>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="text-[10px] font-semibold text-[#8B8D98] uppercase tracking-[0.14em]">Custom Filename</label>
+              <button type="button" onclick="resetDownloaderFilename()" class="text-[10px] font-semibold text-[#ff5a1f] hover:underline cursor-pointer">↺ Reset</button>
+            </div>
             <input type="text" id="customFilename" placeholder="my-media-download"
+              oninput="this.value = this.value.replace(/[\\/:*?\&quot;<>|]/g, '').slice(0, 100); markCustomPreset();"
               class="w-full h-10 px-4 rounded-full text-xs font-medium bg-[#0e0f16] text-white border border-white/10 outline-none" />
           </div>
         </div>
@@ -175,6 +206,9 @@
           <button type="button" onclick="selectAudioFormat('mp3', 320)"
             class="audio-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#ff5a1f]/20 text-white border border-[#ff5a1f]/50">MP3
             320k (Best)</button>
+          <button type="button" onclick="selectAudioFormat('opus', 160)"
+            class="audio-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0e0f16] text-[#8B8D98] hover:text-white border border-white/10">Opus
+            (Original)</button>
           <button type="button" onclick="selectAudioFormat('flac', 0)"
             class="audio-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0e0f16] text-[#8B8D98] hover:text-white border border-white/10">FLAC
             (Lossless)</button>
@@ -185,6 +219,71 @@
             class="audio-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0e0f16] text-[#8B8D98] hover:text-white border border-white/10">WAV</button>
         </div>
       </div>
+
+      <!-- Extras: Trimming, Subtitles, Thumbnail, Metadata & Chapters -->
+      <div class="flex flex-col gap-3 p-3.5 rounded-2xl bg-[#0e0f16]/90 border border-white/[0.08]">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+          <label class="flex items-center gap-2 text-slate-300 cursor-pointer select-none">
+            <input type="checkbox" id="optEmbedMeta" checked onchange="markCustomPreset()" class="w-3.5 h-3.5 rounded accent-[#ff5a1f]" />
+            <span>Embed Metadata</span>
+          </label>
+          <label class="flex items-center gap-2 text-slate-300 cursor-pointer select-none">
+            <input type="checkbox" id="optThumbExtract" onchange="markCustomPreset()" class="w-3.5 h-3.5 rounded accent-[#ff5a1f]" />
+            <span>Cover Art / Thumb</span>
+          </label>
+          <label class="flex items-center gap-2 text-slate-300 cursor-pointer select-none">
+            <input type="checkbox" id="optTrimEnable" onchange="toggleTrimInputs()" class="w-3.5 h-3.5 rounded accent-[#ff5a1f]" />
+            <span>✂ Trim Segment</span>
+          </label>
+        </div>
+
+        <!-- Inline Trim Inputs -->
+        <div id="trimControlsRow" class="hidden pt-2 border-t border-white/[0.06] grid grid-cols-2 gap-2.5 items-end">
+          <div>
+            <label class="text-[9px] uppercase font-semibold text-[#8B8D98] block mb-1">Start (mm:ss)</label>
+            <input type="text" id="dlTrimStart" value="00:00" oninput="updateCalculatedSize()" placeholder="00:00"
+              class="w-full h-8 px-3 rounded-xl text-xs font-mono bg-[#14151e] text-white border border-white/10 outline-none focus:border-[#ff5a1f]/50" />
+          </div>
+          <div>
+            <label class="text-[9px] uppercase font-semibold text-[#8B8D98] block mb-1">End (mm:ss)</label>
+            <input type="text" id="dlTrimEnd" value="" oninput="updateCalculatedSize()" placeholder="01:30"
+              class="w-full h-8 px-3 rounded-xl text-xs font-mono bg-[#14151e] text-white border border-white/10 outline-none focus:border-[#ff5a1f]/50" />
+          </div>
+        </div>
+
+        <!-- Subtitles Row -->
+        <div class="pt-2 border-t border-white/[0.06] flex flex-wrap items-center gap-2 justify-between">
+          <label class="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer select-none">
+            <input type="checkbox" id="optSubtitlesEnable" onchange="markCustomPreset()" class="w-3.5 h-3.5 rounded accent-[#2165F7]" />
+            <span>Include Subtitles</span>
+          </label>
+          <div class="flex items-center gap-1.5">
+            <select id="dlSubLang" class="h-7 px-2.5 rounded-full text-[11px] bg-[#14151e] text-slate-200 border border-white/10 outline-none">
+              <option value="en">English (en)</option>
+            </select>
+            <select id="dlSubFormat" class="h-7 px-2 rounded-full text-[11px] bg-[#14151e] text-slate-200 border border-white/10 outline-none">
+              <option value="srt">SRT</option>
+              <option value="vtt">VTT</option>
+            </select>
+            <button type="button" onclick="downloadStandaloneSubtitles()" title="Download subtitle text directly"
+              class="h-7 px-2.5 rounded-full bg-white/5 hover:bg-white/10 text-[10px] font-semibold text-blue-400 border border-blue-500/20 cursor-pointer">↓ Sub</button>
+          </div>
+        </div>
+
+        <!-- YouTube Chapters (Shown automatically when inspected video has chapters) -->
+        <div id="dlChaptersContainer" class="hidden pt-2 border-t border-white/[0.06]">
+          <div class="text-[10px] uppercase font-semibold text-[#8B8D98] tracking-wider mb-1.5">📑 Video Chapters (Click to Trim)</div>
+          <div id="dlChaptersList" class="max-h-28 overflow-y-auto flex flex-col gap-1 pr-1"></div>
+        </div>
+      </div>
+
+      <!-- Legal Ownership / Permission Consent -->
+      <label class="flex items-start gap-2.5 p-3 rounded-2xl bg-white/[0.02] border border-white/[0.08] cursor-pointer select-none hover:border-[#ff5a1f]/40 transition-colors">
+        <input type="checkbox" id="downloaderConsentCheckbox" checked class="mt-0.5 w-4 h-4 rounded accent-[#ff5a1f] shrink-0" />
+        <span class="text-[11px] text-slate-300 leading-snug">
+          I own this media or have legal permission / license for personal offline use (<a href="/terms" class="text-[#ff5a1f] underline">Terms</a>).
+        </span>
+      </label>
 
       <!-- 3. Download Trigger & Status Line -->
       <div class="pt-4 border-t border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -243,20 +342,55 @@
 
     <!-- Completion Actions -->
     <div id="downloadDoneActions"
-      class="hidden mt-3 pt-4 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <div class="flex items-center gap-2 text-xs font-medium text-emerald-400">
-        <span class="w-5 h-5 rounded-full bg-emerald-500/20 flex items-center justify-center font-bold">✓</span>
-        <span>File ready in temporary storage!</span>
+      class="hidden mt-3 pt-4 border-t border-white/10 flex flex-col gap-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-xs font-medium text-emerald-400">
+          <span id="doneStatusBadgeIcon" class="w-5 h-5 rounded-full bg-emerald-500/20 flex items-center justify-center font-bold">✓</span>
+          <span id="doneStatusMsg">File ready in temporary storage!</span>
+        </div>
+        <span id="doneExpiryCountdown" class="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[11px] font-mono font-bold">
+          Expires in 15:00
+        </span>
       </div>
-      <div class="flex items-center gap-2 flex-wrap">
-        <button type="button" onclick="downloadCompletedFile()"
-          class="btn-pill-blue px-5 py-2 text-xs font-bold uppercase tracking-wider text-white shadow-[0_0_20px_rgba(255,90,31,0.4)]">
-          ↓ Save File
-        </button>
-        <button type="button" id="doneToAudioBtn" onclick="openActiveInStudio()"
-          class="px-4 py-2 rounded-full bg-[#181924] hover:bg-[#222332] text-white text-xs font-medium border border-white/10">
-          Open in Studio →
-        </button>
+
+      <!-- Audio Waveform Audition Preview (shown for audio jobs) -->
+      <div id="audioPreviewBox" class="hidden p-3.5 rounded-2xl bg-[#0e0f16] border border-white/10 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <button type="button" id="previewAudioToggleBtn" onclick="toggleAudioPreviewPlay()"
+            class="px-3.5 py-1 rounded-full bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 border border-purple-500/30 text-xs font-bold cursor-pointer">▶ Audition Audio</button>
+          <span id="previewAudioTime" class="text-[11px] font-mono text-slate-400">00:00 / 00:00</span>
+        </div>
+        <canvas id="audioWaveformCanvas" width="600" height="64" class="w-full h-16 rounded-xl bg-black/40 cursor-pointer" title="Click waveform to seek"></canvas>
+        <audio id="audioPreviewElement" preload="metadata" class="hidden"></audio>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div class="flex items-center gap-2 flex-wrap">
+          <button type="button" id="saveCompletedFileBtn" onclick="downloadCompletedFile()"
+            class="btn-pill-blue px-5 py-2 text-xs font-bold uppercase tracking-wider text-white shadow-[0_0_20px_rgba(255,90,31,0.4)] cursor-pointer">
+            ↓ Save File
+          </button>
+          <button type="button" id="copyDoneNameBtn" onclick="copyCompletedFilename()"
+            class="px-3.5 py-2 rounded-full bg-[#181924] hover:bg-[#222332] text-white text-xs font-medium border border-white/10 cursor-pointer">
+            📋 Copy Name
+          </button>
+          <a id="doneSubtitleBtn" href="#" target="_blank" download class="hidden px-3.5 py-2 rounded-full bg-blue-500/15 hover:bg-blue-500/25 text-blue-300 text-xs font-semibold border border-blue-500/30">
+            ↓ Subtitles
+          </a>
+          <a id="doneThumbBtn" href="#" target="_blank" download class="hidden px-3.5 py-2 rounded-full bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-xs font-semibold border border-amber-500/30">
+            ↓ Cover Art
+          </a>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="doneToAudioBtn" onclick="openActiveInStudio()"
+            class="px-4 py-2 rounded-full bg-[#181924] hover:bg-[#222332] text-white text-xs font-medium border border-white/10 cursor-pointer">
+            Open in Studio →
+          </button>
+          <button type="button" onclick="resetForAnotherDownload()"
+            class="px-3.5 py-2 rounded-full bg-white/5 hover:bg-white/10 text-slate-300 text-xs font-medium border border-white/10 cursor-pointer">
+            New Download
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -273,6 +407,10 @@
   let activeEventSource = null;
   let activeJobId = null;
   let inspectedMediaData = null;
+  let defaultInspectedFilename = '';
+  let activeCompletedFilename = '';
+  let expiryTimerInterval = null;
+  let waveformPeaksCache = [];
 
   function openActiveInStudio() {
     playGlassTick();
@@ -371,6 +509,7 @@
     if (prefRes) {
       selectQuality(prefRes);
     }
+    const prefFmt = localStorage.getItem('clipglass_pref_fmt') || localStorage.getItem('clipglass-default-fmt');
     const containerSel = document.getElementById('containerFormat');
     if (containerSel) {
       if (prefFmt) containerSel.value = prefFmt.toLowerCase();
@@ -516,6 +655,10 @@
       const br = selectedAudioBitrate || 320;
       audioSize = duration ? Math.round((duration * br * 1000) / 8) : Math.round((br / 320) * 8 * 1024 * 1024);
       audioFormatLabel = `MP3 ${br}k`;
+    } else if (selectedAudioFormat === 'opus') {
+      const br = selectedAudioBitrate || 160;
+      audioSize = actualAudioSize || (duration ? Math.round((duration * br * 1000) / 8) : (4.5 * 1024 * 1024));
+      audioFormatLabel = `Opus ${br}k`;
     } else { // m4a
       const br = selectedAudioBitrate || 256;
       audioSize = actualAudioSize || (duration ? Math.round((duration * br * 1000) / 8) : (6.5 * 1024 * 1024));
@@ -538,6 +681,18 @@
       breakdownText = `Video ${matchedHeightLabel} (${formatBytes(videoSize)}) + Audio (${formatBytes(muxAudio)})`;
     }
 
+    // Scale size estimate proportionally when Trim Segment is enabled
+    const trimEnabled = document.getElementById('optTrimEnable')?.checked;
+    if (trimEnabled && duration > 0) {
+      const sSec = parseTimestampSec(document.getElementById('dlTrimStart')?.value || '00:00');
+      const eSec = parseTimestampSec(document.getElementById('dlTrimEnd')?.value || '');
+      if (eSec !== null && eSec > sSec) {
+        const trimDur = Math.min(duration, eSec - sSec);
+        totalBytes = Math.max(1024, Math.round(totalBytes * (trimDur / duration)));
+        breakdownText = `Trimmed (${formatDuration(Math.round(trimDur))} / ${formatDuration(duration)}) · ${formatBytes(totalBytes)}`;
+      }
+    }
+
     // 4. Update UI
     sizeEl.textContent = `~${formatBytes(totalBytes)}`;
     if (badgeEl) {
@@ -549,23 +704,112 @@
     }
   }
 
+  function parseTimestampSec(str) {
+    if (!str || !str.trim()) return null;
+    const parts = str.trim().split(':').map(Number);
+    if (parts.some(isNaN)) return null;
+    if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+    if (parts.length === 2) return parts[0] * 60 + parts[1];
+    return Number(str);
+  }
+
+  function markCustomPreset(label) {
+    const badge = document.getElementById('presetStateBadge');
+    if (badge) badge.textContent = label || 'Custom';
+  }
+
+  function resetDownloaderFilename() {
+    playGlassTick();
+    const fn = document.getElementById('customFilename');
+    if (fn) {
+      fn.value = defaultInspectedFilename || '';
+      showToast('Filename reset to default.', 'info');
+    }
+  }
+
+  function toggleTrimInputs() {
+    playGlassTick();
+    const enabled = document.getElementById('optTrimEnable')?.checked;
+    const row = document.getElementById('trimControlsRow');
+    if (row) row.classList.toggle('hidden', !enabled);
+    if (enabled && inspectedMediaData?.duration) {
+      const endEl = document.getElementById('dlTrimEnd');
+      if (endEl && !endEl.value) endEl.value = formatDuration(inspectedMediaData.duration);
+    }
+    markCustomPreset();
+    updateCalculatedSize();
+  }
+
+  function applyQuickPreset(presetKey, btnEl) {
+    playGlassTick();
+    const available = (inspectedMediaData?.availableHeights || []).map(h => h.height);
+    if (presetKey === 'best_1080p') {
+      setOutputMode('video+audio');
+      const target = available.length && !available.includes(1080) ? `${available[0]}p` : '1080p';
+      if (available.length && !available.includes(1080)) showToast(`1080p unavailable; fell back to ${target}`, 'info');
+      selectQuality(target);
+      const sel = document.getElementById('containerFormat');
+      if (sel) sel.value = 'mp4';
+      markCustomPreset('1080p MP4');
+    } else if (presetKey === 'podcast_mp3') {
+      setOutputMode('audio');
+      selectAudioFormat('mp3', 320);
+      const metaCb = document.getElementById('optEmbedMeta');
+      if (metaCb) metaCb.checked = true;
+      markCustomPreset('Podcast MP3');
+    } else if (presetKey === 'flac_master') {
+      setOutputMode('audio');
+      selectAudioFormat('flac', 0);
+      const metaCb = document.getElementById('optEmbedMeta');
+      if (metaCb) metaCb.checked = true;
+      markCustomPreset('FLAC Lossless');
+    } else if (presetKey === '4k_master') {
+      setOutputMode('video+audio');
+      const target = available.length && !available.includes(2160) ? `${available[0]}p` : '2160p';
+      if (available.length && !available.includes(2160)) showToast(`4K unavailable; fell back to ${target}`, 'info');
+      selectQuality(target);
+      const sel = document.getElementById('containerFormat');
+      if (sel) sel.value = 'webm';
+      markCustomPreset('4K Master');
+    }
+    document.querySelectorAll('.preset-chip').forEach(c => {
+      c.classList.remove('border-[#ff5a1f]/60', 'text-white', 'bg-[#ff5a1f]/15');
+    });
+    if (btnEl) btnEl.classList.add('border-[#ff5a1f]/60', 'text-white', 'bg-[#ff5a1f]/15');
+    updateCalculatedSize();
+  }
+
+  async function downloadStandaloneSubtitles() {
+    playGlassTick();
+    const reqUrl = targetUrl || document.getElementById('downloaderUrlInput')?.value?.trim();
+    if (!reqUrl) {
+      showToast('Paste and inspect a YouTube link first.', 'error');
+      return;
+    }
+    const lang = document.getElementById('dlSubLang')?.value || 'en';
+    const fmt = document.getElementById('dlSubFormat')?.value || 'srt';
+    const dlUrl = `/api/v1/subtitles/download?url=${encodeURIComponent(reqUrl)}&lang=${encodeURIComponent(lang)}&format=${encodeURIComponent(fmt)}`;
+    window.open(dlUrl, '_blank');
+  }
+
   function updateQualityButtonsUI() {
     const availableHeights = inspectedMediaData?.availableHeights || [];
-    if (!availableHeights.length) return;
+    const availSet = new Set(availableHeights.map(h => h.height));
     document.querySelectorAll('.quality-btn').forEach(b => {
-      const txt = b.textContent.toLowerCase();
-      if (txt.includes('best')) {
+      const qVal = b.getAttribute('data-q') || '';
+      if (qVal === 'best') {
         const topH = availableHeights[0];
-        if (topH && topH.approxSize) {
-          b.title = `${topH.height}p · ${formatBytes(topH.approxSize)}`;
-        }
-      } else {
-        const num = parseInt(txt);
-        if (!isNaN(num)) {
-          const match = availableHeights.find(h => h.height === num);
-          if (match && match.approxSize) {
-            b.title = `${match.height}p · ${formatBytes(match.approxSize)}`;
-          }
+        if (topH && topH.approxSize) b.title = `${topH.height}p · ${formatBytes(topH.approxSize)}`;
+        return;
+      }
+      const num = parseInt(qVal, 10);
+      if (!isNaN(num) && availableHeights.length > 0) {
+        const match = availableHeights.find(h => h.height === num);
+        if (match) {
+          b.classList.remove('hidden');
+          if (match.approxSize) b.title = `${match.height}p · ${formatBytes(match.approxSize)}`;
+        } else {
+          b.classList.add('hidden');
         }
       }
     });
@@ -593,10 +837,57 @@
           const ph = document.getElementById('mediaThumbnailPlaceholder');
           if (ph) ph.classList.add('hidden');
         }
-        if (data.title) {
+        if (data.defaultFilename || data.title) {
+          defaultInspectedFilename = data.defaultFilename || data.title.replace(/[^\w\s-]/gi, '').trim().replace(/\s+/g, '-').toLowerCase();
           const fn = document.getElementById('customFilename');
-          if (fn && !fn.value) {
-            fn.value = data.title.replace(/[^\w\s-]/gi, '').trim().replace(/\s+/g, '-').toLowerCase();
+          if (fn) {
+            fn.value = defaultInspectedFilename;
+          }
+        }
+
+        // Populate Subtitles dropdown from availableSubtitles
+        const subLangSel = document.getElementById('dlSubLang');
+        if (subLangSel) {
+          const subs = data.availableSubtitles || [];
+          const escSub = window.escapeHtml || (s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])));
+          if (subs.length > 0) {
+            subLangSel.innerHTML = subs.map(s => `<option value="${escSub(s.lang)}">${escSub(s.name)} (${escSub(s.lang)})</option>`).join('');
+          } else {
+            subLangSel.innerHTML = `<option value="en">English (Auto/Fallback)</option>`;
+          }
+        }
+
+        // Populate YouTube Chapters if present
+        const chapBox = document.getElementById('dlChaptersContainer');
+        const chapList = document.getElementById('dlChaptersList');
+        if (chapBox && chapList) {
+          const chaps = data.chapters || [];
+          if (chaps.length > 0) {
+            const escCh = window.escapeHtml || (s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])));
+            chapList.innerHTML = '';
+            chaps.forEach(ch => {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'w-full text-left px-2.5 py-1.5 rounded-lg bg-[#14151e] hover:bg-white/10 border border-white/5 flex items-center justify-between gap-2 text-[11px] cursor-pointer';
+              btn.innerHTML = `<span class="text-slate-200 truncate">${escCh(ch.title)}</span><span class="font-mono text-[#ff5a1f] shrink-0">${formatDuration(ch.startTime)}–${formatDuration(ch.endTime)}</span>`;
+              btn.addEventListener('click', () => {
+                playGlassTick();
+                const cb = document.getElementById('optTrimEnable');
+                if (cb && !cb.checked) { cb.checked = true; toggleTrimInputs(); }
+                const stEl = document.getElementById('dlTrimStart');
+                const enEl = document.getElementById('dlTrimEnd');
+                const fnEl = document.getElementById('customFilename');
+                if (stEl) stEl.value = formatDuration(Math.floor(ch.startTime));
+                if (enEl) enEl.value = formatDuration(Math.ceil(ch.endTime));
+                if (fnEl) fnEl.value = (ch.title || 'chapter').replace(/[^\w\s-]/gi, '').trim().replace(/\s+/g, '-').slice(0, 80);
+                updateCalculatedSize();
+                showToast(`Chapter selected: ${ch.title}`, 'info');
+              });
+              chapList.appendChild(btn);
+            });
+            chapBox.classList.remove('hidden');
+          } else {
+            chapBox.classList.add('hidden');
           }
         }
 
@@ -669,11 +960,14 @@
 
   function selectQuality(q) {
     selectedVideoQuality = q;
+    markCustomPreset();
     playGlassTick();
     document.querySelectorAll('.quality-btn').forEach(b => {
-      b.className = 'quality-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0e0f16] text-[#8B8D98] hover:text-white border border-white/10';
-      if (b.textContent.toLowerCase().includes(q.toLowerCase())) {
-        b.className = 'quality-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#ff5a1f]/20 text-white border border-[#ff5a1f]/50';
+      const clsBase = b.classList.contains('hidden') ? ' hidden' : '';
+      b.className = 'quality-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0e0f16] text-[#8B8D98] hover:text-white border border-white/10' + clsBase;
+      const bq = b.getAttribute('data-q') || '';
+      if (bq.toLowerCase() === q.toLowerCase() || b.textContent.toLowerCase().includes(q.toLowerCase())) {
+        b.className = 'quality-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#ff5a1f]/20 text-white border border-[#ff5a1f]/50' + clsBase;
       }
     });
     updateCalculatedSize();
@@ -682,6 +976,7 @@
   function selectAudioFormat(fmt, bitrate) {
     selectedAudioFormat = fmt;
     selectedAudioBitrate = bitrate;
+    markCustomPreset();
     playGlassTick();
     document.querySelectorAll('.audio-btn').forEach(b => {
       b.className = 'audio-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0e0f16] text-[#8B8D98] hover:text-white border border-white/10';
@@ -692,8 +987,188 @@
     updateCalculatedSize();
   }
 
+  function startExpiryCountdown(expiresAtIso) {
+    if (expiryTimerInterval) clearInterval(expiryTimerInterval);
+    const badge = document.getElementById('doneExpiryCountdown');
+    const saveBtn = document.getElementById('saveCompletedFileBtn');
+    const statusMsg = document.getElementById('doneStatusMsg');
+    if (!badge) return;
+    const expMs = expiresAtIso ? Date.parse(expiresAtIso) : (Date.now() + 900 * 1000);
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.classList.remove('opacity-40', 'pointer-events-none');
+    }
+    const tick = () => {
+      const remSec = Math.max(0, Math.floor((expMs - Date.now()) / 1000));
+      const m = Math.floor(remSec / 60);
+      const s = remSec % 60;
+      if (remSec <= 0) {
+        clearInterval(expiryTimerInterval);
+        badge.textContent = 'Expired';
+        badge.className = 'px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/30 text-[11px] font-mono font-bold';
+        if (saveBtn) {
+          saveBtn.disabled = true;
+          saveBtn.classList.add('opacity-40', 'pointer-events-none');
+        }
+        if (statusMsg) statusMsg.textContent = 'File expired and purged from temporary storage.';
+      } else {
+        badge.textContent = `Expires in ${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        badge.className = 'px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[11px] font-mono font-bold';
+      }
+    };
+    tick();
+    expiryTimerInterval = setInterval(tick, 1000);
+  }
+
+  function copyCompletedFilename() {
+    const name = activeCompletedFilename || document.getElementById('customFilename')?.value?.trim() || 'clipglass_media';
+    navigator.clipboard.writeText(name).then(() => {
+      const btn = document.getElementById('copyDoneNameBtn');
+      if (btn) {
+        btn.textContent = '✓ Copied!';
+        setTimeout(() => { btn.textContent = '📋 Copy Name'; }, 1800);
+      }
+    }).catch(() => {
+      showToast(name, 'info');
+    });
+  }
+
+  function resetForAnotherDownload() {
+    playGlassTick();
+    if (expiryTimerInterval) clearInterval(expiryTimerInterval);
+    const audioEl = document.getElementById('audioPreviewElement');
+    if (audioEl) { audioEl.pause(); audioEl.src = ''; }
+    document.getElementById('audioPreviewBox')?.classList.add('hidden');
+    document.getElementById('jobProgressContainer')?.classList.add('hidden');
+    document.getElementById('downloadDoneActions')?.classList.add('hidden');
+    const urlInput = document.getElementById('downloaderUrlInput');
+    if (urlInput) { urlInput.value = ''; urlInput.focus(); }
+    targetUrl = '';
+    activeJobId = null;
+  }
+
+  function drawAudioWaveform(peaks, progressRatio = 0) {
+    const canvas = document.getElementById('audioWaveformCanvas');
+    if (!canvas || !peaks || !peaks.length) return;
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    const bars = Math.min(120, peaks.length);
+    const step = Math.max(1, Math.floor(peaks.length / bars));
+    const barW = w / bars;
+    for (let i = 0; i < bars; i++) {
+      const peak = peaks[i * step] || 0.1;
+      const barH = Math.max(4, peak * (h - 10));
+      const x = i * barW;
+      const y = (h - barH) / 2;
+      ctx.fillStyle = (i / bars) <= progressRatio ? '#a855f7' : 'rgba(255,255,255,0.22)';
+      ctx.fillRect(x + 0.5, y, Math.max(1, barW - 1.5), barH);
+    }
+  }
+
+  async function initAudioWaveformPreview(jobId) {
+    const box = document.getElementById('audioPreviewBox');
+    const audioEl = document.getElementById('audioPreviewElement');
+    const canvas = document.getElementById('audioWaveformCanvas');
+    if (!box || !audioEl) return;
+    box.classList.remove('hidden');
+    audioEl.src = `/api/v1/jobs/${jobId}/file?inline=1`;
+    try {
+      const res = await fetch(`/api/v1/jobs/${jobId}/peaks`);
+      if (res.ok) {
+        const data = await res.json();
+        waveformPeaksCache = data.peaks || [];
+        drawAudioWaveform(waveformPeaksCache, 0);
+      }
+    } catch {}
+    audioEl.ontimeupdate = () => {
+      const dur = audioEl.duration || 1;
+      const ratio = audioEl.currentTime / dur;
+      drawAudioWaveform(waveformPeaksCache, ratio);
+      const tEl = document.getElementById('previewAudioTime');
+      if (tEl) tEl.textContent = `${formatDuration(audioEl.currentTime)} / ${formatDuration(dur)}`;
+    };
+    audioEl.onended = () => {
+      const btn = document.getElementById('previewAudioToggleBtn');
+      if (btn) btn.textContent = '▶ Audition Audio';
+    };
+    if (canvas) {
+      canvas.onclick = (e) => {
+        if (!audioEl.duration) return;
+        const rect = canvas.getBoundingClientRect();
+        const r = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        audioEl.currentTime = r * audioEl.duration;
+      };
+    }
+  }
+
+  function toggleAudioPreviewPlay() {
+    const audioEl = document.getElementById('audioPreviewElement');
+    const btn = document.getElementById('previewAudioToggleBtn');
+    if (!audioEl) return;
+    if (audioEl.paused) {
+      audioEl.play().catch(() => {});
+      if (btn) btn.textContent = '⏸ Pause Preview';
+    } else {
+      audioEl.pause();
+      if (btn) btn.textContent = '▶ Audition Audio';
+    }
+  }
+
+  function handleJobCompletedUI(jobId, data, reqFormat, type) {
+    activeCompletedFilename = data.filename || document.getElementById('mediaTitle').textContent.trim();
+    const fileUrl = `/api/v1/jobs/${jobId}/file`;
+
+    saveToSessionHistory({
+      jobId: jobId,
+      title: activeCompletedFilename,
+      format: (data.format || reqFormat).toUpperCase(),
+      size: data.filesize ? `${(data.filesize / (1024 * 1024)).toFixed(1)} MB` : (type === 'audio' ? '7.2 MB' : '248 MB'),
+      type: type === 'audio' ? 'audio' : 'video',
+      fileUrl: fileUrl,
+      date: new Date().toLocaleTimeString()
+    });
+
+    const subBtn = document.getElementById('doneSubtitleBtn');
+    if (subBtn) {
+      if (data.hasSubtitle) {
+        subBtn.href = `/api/v1/jobs/${jobId}/subtitle`;
+        subBtn.classList.remove('hidden');
+      } else {
+        subBtn.classList.add('hidden');
+      }
+    }
+    const thumbBtn = document.getElementById('doneThumbBtn');
+    if (thumbBtn) {
+      if (data.hasThumbnail) {
+        thumbBtn.href = `/api/v1/jobs/${jobId}/thumbnail`;
+        thumbBtn.classList.remove('hidden');
+      } else {
+        thumbBtn.classList.add('hidden');
+      }
+    }
+
+    if (type === 'audio' || currentMode === 'audio') {
+      initAudioWaveformPreview(jobId);
+    } else {
+      document.getElementById('audioPreviewBox')?.classList.add('hidden');
+    }
+
+    startExpiryCountdown(data.expiresAt);
+    document.getElementById('downloadDoneActions').classList.remove('hidden');
+    showToast('Real download complete! File ready to save.', 'success');
+  }
+
   async function triggerDownload(type) {
     playGlassPop();
+
+    const consentEl = document.getElementById('downloaderConsentCheckbox');
+    if (consentEl && !consentEl.checked) {
+      showToast('Please confirm media ownership or reuse permission before downloading.', 'error');
+      consentEl.focus();
+      return;
+    }
 
     const reqUrl = targetUrl || document.getElementById('downloaderUrlInput')?.value?.trim();
     if (!reqUrl) {
@@ -702,18 +1177,43 @@
       return;
     }
 
-    const reqMode = type === 'audio' ? 'audio' : currentMode;
+    const trimEnabled = Boolean(document.getElementById('optTrimEnable')?.checked);
+    let trimPayload = null;
+    if (trimEnabled) {
+      const sRaw = document.getElementById('dlTrimStart')?.value?.trim() || '00:00';
+      const eRaw = document.getElementById('dlTrimEnd')?.value?.trim() || '';
+      const sSec = parseTimestampSec(sRaw);
+      const eSec = parseTimestampSec(eRaw);
+      if (sSec === null || eSec === null || eSec <= sSec) {
+        showToast('Invalid trim range: End time must be greater than Start time.', 'error');
+        return;
+      }
+      if (inspectedMediaData?.duration && eSec > inspectedMediaData.duration + 1) {
+        showToast(`Trim end exceeds video duration (${formatDuration(inspectedMediaData.duration)}).`, 'error');
+        return;
+      }
+      trimPayload = { enabled: true, operation: 'trim', startTime: sRaw, endTime: eRaw };
+    }
+
+    const subsEnabled = Boolean(document.getElementById('optSubtitlesEnable')?.checked);
+    const subtitlesPayload = subsEnabled ? {
+      langs: [document.getElementById('dlSubLang')?.value || 'en'],
+      format: document.getElementById('dlSubFormat')?.value || 'srt'
+    } : null;
+
+    const reqMode = type === 'audio' ? 'audio' : (currentMode === 'video-only' ? 'video_only' : currentMode);
     const reqFormat = type === 'audio' ? selectedAudioFormat : document.getElementById('containerFormat').value;
-    const reqQuality = selectedVideoQuality || 'best';
+    const reqQuality = type === 'audio' ? `${selectedAudioBitrate || 320}k` : (selectedVideoQuality || 'best');
     const reqFilename = document.getElementById('customFilename').value.trim() || document.getElementById('mediaTitle').textContent.trim();
-    const embedThumb = true;
-    const embedMeta = true;
+    const wantThumb = Boolean(document.getElementById('optThumbExtract')?.checked);
+    const embedMeta = Boolean(document.getElementById('optEmbedMeta')?.checked);
 
     const prog = document.getElementById('jobProgressContainer');
     prog.classList.remove('hidden');
     document.getElementById('downloadDoneActions').classList.add('hidden');
+    document.getElementById('audioPreviewBox')?.classList.add('hidden');
     document.getElementById('jobStageText').textContent = reqFilename || 'Downloading media stream...';
-    document.getElementById('jobFormatBadge').textContent = type === 'audio' ? `${reqFormat.toUpperCase()} 320K` : `${reqFormat.toUpperCase()} ${reqQuality.toUpperCase()}`;
+    document.getElementById('jobFormatBadge').textContent = type === 'audio' ? `${reqFormat.toUpperCase()} ${selectedAudioBitrate || ''}`.trim() : `${reqFormat.toUpperCase()} ${reqQuality.toUpperCase()}`;
     document.getElementById('jobPercentText').textContent = '0%';
     document.getElementById('jobProgressBar').style.width = '0%';
     document.getElementById('jobSpeedText').textContent = 'Speed: Calculating...';
@@ -731,14 +1231,17 @@
           quality: reqQuality,
           filename: reqFilename,
           consent: true,
-          embedThumbnail: embedThumb,
-          embedMetadata: embedMeta
+          thumbnail: wantThumb,
+          embedThumbnail: wantThumb,
+          embedMetadata: embedMeta,
+          subtitles: subtitlesPayload,
+          trim: trimPayload
         })
       });
 
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
-        const msg = (errJson.detail && errJson.detail.explanation) || 'Download job initialization failed.';
+        const msg = (errJson.detail && (errJson.detail.explanation || errJson.detail)) || 'Download job initialization failed.';
         showToast(msg, 'error');
         document.getElementById('jobStageText').textContent = msg;
         return;
@@ -762,7 +1265,7 @@
         document.getElementById('jobProgressBar').style.width = `${percent}%`;
 
         let stage = 'Downloading media stream...';
-        if (data.state === 'merging') stage = 'Merging high-quality streams...';
+        if (data.state === 'merging') stage = 'Merging & encoding streams...';
         else if (data.state === 'converting') stage = 'Converting audio format (FFmpeg)...';
         else if (data.state === 'trimming') stage = 'Trimming video segment...';
         else if (data.state === 'embedding') stage = 'Embedding metadata & cover art...';
@@ -785,21 +1288,7 @@
 
         if (data.state === 'ready') {
           activeEventSource.close();
-          const cleanTitle = data.filename || document.getElementById('mediaTitle').textContent.trim();
-          const fileUrl = `/api/v1/jobs/${jobId}/file`;
-
-          saveToSessionHistory({
-            jobId: jobId,
-            title: cleanTitle,
-            format: (data.format || reqFormat).toUpperCase(),
-            size: data.filesize ? `${(data.filesize / (1024 * 1024)).toFixed(1)} MB` : (type === 'audio' ? '7.2 MB' : '248 MB'),
-            type: type === 'audio' ? 'audio' : 'video',
-            fileUrl: fileUrl,
-            date: new Date().toLocaleTimeString()
-          });
-
-          document.getElementById('downloadDoneActions').classList.remove('hidden');
-          showToast('Real download complete! File ready to save.', 'success');
+          handleJobCompletedUI(jobId, data, reqFormat, type);
         } else if (data.state === 'failed') {
           activeEventSource.close();
           const errDetail = (data.error && data.error.explanation) || 'Job failed during execution.';
@@ -809,6 +1298,26 @@
 
       activeEventSource.onerror = (err) => {
         console.warn('SSE event notice:', err);
+        setTimeout(async () => {
+          if (!activeJobId) return;
+          try {
+            const stRes = await fetch(`/api/v1/jobs/${activeJobId}/status`);
+            if (!stRes.ok) return;
+            const data = await stRes.json();
+            const percent = Math.round(data.percent || 0);
+            document.getElementById('jobPercentText').textContent = `${percent}%`;
+            document.getElementById('jobProgressBar').style.width = `${percent}%`;
+            if (data.state === 'ready') {
+              if (activeEventSource) activeEventSource.close();
+              document.getElementById('jobStageText').textContent = 'Assembly Complete!';
+              handleJobCompletedUI(activeJobId, data, reqFormat, type);
+            } else if (data.state === 'failed') {
+              if (activeEventSource) activeEventSource.close();
+              document.getElementById('jobStageText').textContent = 'Processing Failed';
+              showToast((data.error && data.error.explanation) || 'Job failed during execution.', 'error');
+            }
+          } catch {}
+        }, 3000);
       };
 
     } catch (e) {

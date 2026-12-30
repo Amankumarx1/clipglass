@@ -28,6 +28,9 @@ def main():
             worker = Worker(["default"], connection=conn)
             logger.info("Worker listening for Redis queue tasks...")
             worker.work()
+    except ImportError as e:
+        logger.error(f"Redis worker dependencies missing (install redis & rq to enable USE_REDIS=true): {e}")
+        return
     except Exception as e:
         logger.error(f"Worker runtime notice: {e}")
         while True:

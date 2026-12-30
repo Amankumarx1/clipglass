@@ -1,6 +1,6 @@
 import re
-from pydantic import BaseModel, Field, field_validator
-from typing import List, Optional, Literal
+from pydantic import BaseModel, Field, field_validator, model_validator
+from typing import Any, List, Optional, Literal
 from .inspect import FriendlyError
 
 TIMESTAMP_REGEX = re.compile(r'^(\d{1,2}:)?\d{1,2}:\d{2}(\.\d{1,3})?$')
@@ -79,7 +79,7 @@ class CreativeFXConfig(BaseModel):
 
 class JobCreateRequest(BaseModel):
     url: str = Field(..., max_length=2048)
-    mode: Literal['video', 'video_only', 'audio', 'video+audio'] = 'video'
+    mode: Literal['video', 'video_only', 'audio'] = 'video'
     height: Optional[int] = Field(1080, ge=144, le=4320)
     container: Literal['mp4', 'webm'] = 'mp4'
     audioFormat: Literal['mp3', 'm4a', 'opus', 'wav', 'flac'] = 'mp3'
@@ -97,12 +97,46 @@ class JobCreateRequest(BaseModel):
     consent: bool = Field(..., description="Must be true to acknowledge legal permission")
     turnstileToken: Optional[str] = Field(None, max_length=2048)
 
-    @field_validator('mode')
+    @field_validator('mode', mode='before')
     @classmethod
-    def normalize_mode(cls, v: str) -> str:
-        if v == 'video+audio':
-            return 'video'
+    def normalize_mode_before(cls, v: Any) -> Any:
+        if isinstance(v, str):
+            v_low = v.strip().lower()
+            if v_low == 'video+audio':
+                return 'video'
+            if v_low == 'video-only':
+                return 'video_only'
+            return v_low
         return v
+
+    @model_validator(mode='after')
+    def apply_frontend_shorthands(self) -> 'JobCreateRequest':
+        """Map UI convenience fields (`format`, `quality`) into canonical typed settings."""
+        if self.format:
+            fmt = self.format.strip().lower()
+            if fmt in ('mp4', 'webm') and 'container' not in self.model_fields_set:
+                self.container = fmt  # type: ignore[assignment]
+            elif fmt in ('mp3', 'm4a', 'opus', 'wav', 'flac') and 'audioFormat' not in self.model_fields_set:
+                self.audioFormat = fmt  # type: ignore[assignment]
+
+        if self.quality:
+            q = self.quality.strip().lower()
+            if q == 'best' and 'height' not in self.model_fields_set:
+                self.height = 4320
+            elif q in ('4k', '2160p') and 'height' not in self.model_fields_set:
+                self.height = 2160
+            elif q in ('2k', '1440p') and 'height' not in self.model_fields_set:
+                self.height = 1440
+            elif q.endswith('p') and q[:-1].isdigit() and 'height' not in self.model_fields_set:
+                parsed_h = int(q[:-1])
+                if 144 <= parsed_h <= 4320:
+                    self.height = parsed_h
+            elif q.endswith('k') and q[:-1].isdigit() and 'audioBitrate' not in self.model_fields_set:
+                parsed_b = int(q[:-1])
+                if 32 <= parsed_b <= 320:
+                    self.audioBitrate = parsed_b
+
+        return self
 
     @field_validator('filename')
     @classmethod
@@ -124,4 +158,6 @@ class JobEventData(BaseModel):
     filename: Optional[str] = None
     filesize: Optional[int] = None
     expiresAt: Optional[str] = None
+    hasSubtitle: bool = False
+    hasThumbnail: bool = False
     error: Optional[FriendlyError] = None

@@ -128,15 +128,15 @@ async def synthesize_speech(text: str, voice: str, out_path: str) -> bool:
         return os.path.exists(out_path) and os.path.getsize(out_path) > 100
     except Exception as e:
         print(f"Edge-TTS synthesis error: {e}")
-        # Fallback using ffmpeg tone synthesis
+        # Fallback using ffmpeg tone synthesis (non-blocking)
         cmd = [
             "ffmpeg", "-y", "-f", "lavfi", "-i", "sine=frequency=300:duration=10",
             "-c:a", "libmp3lame", out_path
         ]
-        subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        await asyncio.to_thread(subprocess.run, cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
         return os.path.exists(out_path)
 
-async def generate_explainer_short(req: ExplainerGenerateRequest, client_ip: str) -> Tuple[str, float]:
+async def generate_explainer_short(req: ExplainerGenerateRequest, client_ip: str) -> Tuple[str, float, str]:
     """
     Generates a full 9:16 vertical procedural animated explainer short from scratch.
     """

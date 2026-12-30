@@ -1,0 +1,44 @@
+# Dockerfile.vercel - Vercel Container Function runtime for ClipGlass (FastAPI + FFmpeg + yt-dlp)
+FROM python:3.13-slim-bookworm
+
+# Install ffmpeg/ffprobe, OpenCV runtime libs, CA certs, and curl
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ffmpeg \
+    fonts-liberation \
+    fonts-dejavu-core \
+    fonts-noto-color-emoji \
+    libglib2.0-0 \
+    libgomp1 \
+    ca-certificates \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Run as non-root user with writable /tmp ephemeral storage
+RUN useradd -m -u 1000 appuser
+
+WORKDIR /app
+
+# Install Python dependencies
+COPY apps/api/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy ClipGlass API, templates, and static assets
+COPY apps/api/ .
+
+# Prepare ephemeral storage in /tmp (writable in Vercel containers)
+RUN mkdir -p /tmp/clipglass_downloads && chown -R appuser:appuser /tmp/clipglass_downloads /app
+
+USER appuser
+
+# Vercel Container Functions route inbound HTTP traffic to port 80 by default unless PORT is overridden
+ENV PORT=80
+EXPOSE 80
+
+ENV PYTHONPATH=/app
+ENV TEMP_STORAGE_DIR=/tmp/clipglass_downloads
+ENV ENVIRONMENT=production
+ENV TRUST_PROXY_HEADERS=true
+ENV VERCEL=1
+
+# Single-process async Uvicorn worker ensures in-memory job state and SSE listeners stay in sync
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-80} --workers 1 --proxy-headers --forwarded-allow-ips '*'"]
