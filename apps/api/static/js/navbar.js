@@ -299,7 +299,7 @@
     function updateJobsBadge() {
       try {
         const activeJobs = JSON.parse(localStorage.getItem('clipglass-active-jobs') || '[]');
-        const badges = document.querySelectorAll('#activeJobsBadge');
+        const badges = document.querySelectorAll('#activeJobsBadge, [data-jobs-count]');
         badges.forEach(b => {
           if (activeJobs && activeJobs.length > 0) {
             b.textContent = activeJobs.length;
@@ -392,13 +392,48 @@
       });
     });
 
-    // Mobile Hamburger Menu
+    // Mobile & Tablet Hamburger Menu Drawer
     const mobileBtn = document.getElementById('mobileMenuBtn');
     const mobileDrawer = document.getElementById('mobileMenuDrawer');
+    const mobileCloseBtn = document.getElementById('mobileMenuCloseBtn');
+    const mobileBackdrop = document.getElementById('mobileMenuBackdrop');
+
+    function setMobileMenuOpen(open) {
+      if (!mobileDrawer || !mobileBtn) return;
+      mobileDrawer.classList.toggle('hidden', !open);
+      mobileBtn.classList.toggle('is-open', open);
+      mobileBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      document.body.classList.toggle('mobile-menu-open', open);
+    }
+    window.setMobileMenuOpen = setMobileMenuOpen;
+
     if (mobileBtn && mobileDrawer) {
       mobileBtn.addEventListener('click', () => {
         playGlassTick();
-        mobileDrawer.classList.toggle('hidden');
+        const isClosed = mobileDrawer.classList.contains('hidden');
+        setMobileMenuOpen(isClosed);
+      });
+      if (mobileCloseBtn) {
+        mobileCloseBtn.addEventListener('click', () => {
+          playGlassTick();
+          setMobileMenuOpen(false);
+        });
+      }
+      if (mobileBackdrop) {
+        mobileBackdrop.addEventListener('click', () => setMobileMenuOpen(false));
+      }
+      mobileDrawer.querySelectorAll('.mobile-nav-link, .mobile-drawer-foot a').forEach(link => {
+        link.addEventListener('click', () => setMobileMenuOpen(false));
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !mobileDrawer.classList.contains('hidden')) {
+          setMobileMenuOpen(false);
+        }
+      });
+      window.addEventListener('resize', () => {
+        if (window.innerWidth >= 1024 && !mobileDrawer.classList.contains('hidden')) {
+          setMobileMenuOpen(false);
+        }
       });
     }
 
@@ -415,7 +450,7 @@
         document.head.appendChild(link);
       } catch {}
     }
-    document.querySelectorAll('#sideDock a[href^="/"], footer a[href^="/"]').forEach(a => {
+    document.querySelectorAll('#sideDock a[href^="/"], #mobileMenuDrawer a[href^="/"], footer a[href^="/"]').forEach(a => {
       const path = a.getAttribute('href');
       if (!path) return;
       a.addEventListener('pointerenter', () => prefetchRoute(path), { once: true, passive: true });

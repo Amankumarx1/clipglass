@@ -386,6 +386,15 @@
   }
   window.toggleSessionDrawer = toggleSessionDrawer;
 
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      const drawer = document.getElementById('sessionHistoryDrawer');
+      if (drawer && !drawer.classList.contains('hidden')) {
+        toggleSessionDrawer();
+      }
+    }
+  });
+
   function clearSessionHistory() {
     sessionStorage.removeItem('clipglass-history');
     localStorage.removeItem('clipglass-history');

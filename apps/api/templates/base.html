@@ -44,7 +44,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,300;0,400;0,500;0,600;0,700;1,700&family=Space+Grotesk:wght@500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
   <noscript><link href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,300;0,400;0,500;0,600;0,700;1,700&family=Space+Grotesk:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
-  <link rel="stylesheet" href="/static/css/liquid-glass.css?v=20261231c">
+  <link rel="stylesheet" href="/static/css/liquid-glass.css?v=20261231g">
   <script>
     window.playGlassTick = window.playGlassTick || function() {};
     window.playGlassPop = window.playGlassPop || function() {};
@@ -52,13 +52,15 @@
   </script>
   {% block head %}{% endblock %}
 </head>
-<body class="bg-[#090a0f] text-[#F4F4F6] font-['Rubik',sans-serif] relative min-h-screen flex flex-col justify-between selection:bg-[#ff5a1f] selection:text-white antialiased overflow-x-hidden lg:pl-[76px] pb-16 lg:pb-0">
+<body class="cg-has-topbar bg-[#090a0f] text-[#F4F4F6] font-['Rubik',sans-serif] relative min-h-screen flex flex-col justify-between selection:bg-[#ff5a1f] selection:text-white antialiased overflow-x-hidden lg:pl-[76px]">
   <!-- Ambient Obsidian / Crystal Atmospheric Glow Driven by Active Theme & Accent Token -->
   <div id="cgAmbientBackdrop" class="fixed inset-0 pointer-events-none -z-10 cg-ambient-canvas">
     <div class="absolute inset-0 cg-ambient-glow"></div>
   </div>
 
-  <!-- Universal Left Vertical Navigation Dock (Primary Navbar across all pages) -->
+  {% include "_mobile_nav.html" %}
+
+  <!-- Universal Left Vertical Navigation Dock (Desktop >= 1024px) -->
   <aside class="side-dock" id="sideDock" aria-label="Universal Navigation Dock">
     <!-- Top: Faceted Crimson/Orange Headphone Logo -->
     <a href="/" onclick="playGlassTick()" class="dock-logo" title="ClipGlass Home" aria-label="ClipGlass Home">
@@ -139,8 +141,8 @@
     </button>
   </aside>
 
-  <!-- Page Content Block (Centered, spacious, offset from universal left dock) -->
-  <main class="flex-1 flex flex-col justify-between py-6 sm:py-8 px-4 sm:px-6 lg:px-12 max-w-7xl mx-auto w-full">
+  <!-- Page Content Block (Centered, spacious, offset from universal left dock / mobile top navbar) -->
+  <main class="flex-1 flex flex-col justify-between py-5 sm:py-8 px-4 sm:px-6 lg:px-12 max-w-7xl mx-auto w-full min-w-0">
     {% block content %}{% endblock %}
   </main>
 
@@ -171,7 +173,7 @@
   </footer>
 
   <!-- Persistent Session History Slide-out Drawer -->
-  <div id="sessionHistoryDrawer" class="hidden fixed inset-0 z-[200]">
+  <div id="sessionHistoryDrawer" class="hidden fixed inset-0 z-[1100]">
     <div class="absolute inset-0 bg-black/70 backdrop-blur-md" onclick="toggleSessionDrawer()"></div>
     <div class="absolute top-0 right-0 bottom-0 w-full max-w-md bg-[#12131a]/98 backdrop-blur-2xl p-6 shadow-2xl flex flex-col justify-between border-l border-white/10 overflow-y-auto">
       <div>
@@ -196,8 +198,8 @@
     </div>
   </div>
 
-  <script src="/static/js/navbar.js?v=20261231c"></script>
-  <script src="/static/js/app.js?v=20261231c"></script>
+  <script src="/static/js/navbar.js?v=20261231g"></script>
+  <script src="/static/js/app.js?v=20261231g"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -223,6 +223,13 @@ def test_static_css_and_js():
     assert js_res.status_code == 200
     assert "playGlassTick" in js_res.text
 
+    for nav_route in ("/", "/downloader", "/auto-clip"):
+        page_res = client.get(nav_route)
+        assert page_res.status_code == 200
+        assert "mobileTopHeader" in page_res.text
+        assert "mobileMenuBtn" in page_res.text
+        assert "mobileMenuDrawer" in page_res.text
+
 # 17. 404 Page
 def test_not_found_page():
     res = client.get("/404")

@@ -1,0 +1,110 @@
+<!-- Mobile & Tablet Top Hamburger Navbar (Shown below 1024px; replaces any bottom navbar) -->
+<header id="mobileTopHeader" class="mobile-topbar" role="banner" aria-label="Mobile Navigation">
+  <a href="/" onclick="playGlassTick()" class="mobile-brand" aria-label="ClipGlass Home">
+    <img src="/static/img/logo.png?v=20261231b" alt="ClipGlass Logo" width="28" height="22" decoding="async" />
+    <span class="mobile-brand-text">ClipGlass</span>
+  </a>
+
+  <div class="mobile-topbar-actions">
+    <button type="button" id="mobileThemeToggle" data-theme-toggle onclick="playGlassTick(); toggleClipGlassTheme()"
+      title="Switch Light / Dark Theme" aria-label="Switch Theme" class="mobile-icon-btn">
+      <span data-theme-icon>🌙</span>
+    </button>
+
+    <button type="button" id="mobileSessionBtn" onclick="playGlassTick(); toggleSessionDrawer()"
+      title="Recent Session History" aria-label="Recent Session History" class="mobile-icon-btn mobile-session-btn">
+      <span class="eq-bars" aria-hidden="true">
+        <span class="b1"></span><span class="b2"></span><span class="b3"></span>
+      </span>
+      <span data-history-count class="mobile-badge">0</span>
+    </button>
+
+    <button type="button" id="mobileMenuBtn" class="mobile-hamburger-btn"
+      aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobileMenuDrawer">
+      <span class="hamburger-lines" aria-hidden="true">
+        <span></span>
+        <span></span>
+        <span></span>
+      </span>
+    </button>
+  </div>
+</header>
+
+<!-- Slide-Out Mobile & Tablet Navigation Drawer -->
+<div id="mobileMenuDrawer" class="mobile-drawer hidden" role="dialog" aria-modal="true" aria-label="Navigation Menu">
+  <div id="mobileMenuBackdrop" class="mobile-drawer-backdrop"></div>
+  <nav id="mobileMenuPanel" class="mobile-drawer-panel" aria-label="Primary Mobile and Tablet Navigation">
+    <div class="mobile-drawer-head">
+      <a href="/" onclick="playGlassTick()" class="mobile-brand">
+        <img src="/static/img/logo.png?v=20261231b" alt="ClipGlass Logo" width="28" height="22" decoding="async" />
+        <span class="mobile-brand-text">ClipGlass</span>
+      </a>
+      <button type="button" id="mobileMenuCloseBtn" class="mobile-drawer-close" aria-label="Close navigation menu" title="Close menu">✕</button>
+    </div>
+
+    <div class="mobile-nav-section-label">Workspaces</div>
+    <div class="mobile-nav-list">
+      <a href="/" onclick="playGlassTick()" class="mobile-nav-link {% if active_page in ['home', 'index'] %}active{% endif %}" data-nav="home">
+        <svg viewBox="0 0 24 24" class="mobile-nav-icon" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <span class="mobile-nav-title">Home</span>
+      </a>
+
+      <a href="/downloader" onclick="playGlassTick()" class="mobile-nav-link {% if active_page == 'downloader' %}active{% endif %}" data-nav="downloader">
+        <svg viewBox="0 0 24 24" class="mobile-nav-icon" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span class="mobile-nav-title">Downloader</span>
+      </a>
+
+      <a href="/audio-studio" onclick="playGlassTick()" class="mobile-nav-link {% if active_page in ['studio', 'audio_studio'] %}active{% endif %}" data-nav="studio">
+        <svg viewBox="0 0 24 24" class="mobile-nav-icon" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        <span class="mobile-nav-title">Audio Studio</span>
+      </a>
+
+      <a href="/video-trimmer" onclick="playGlassTick()" class="mobile-nav-link {% if active_page == 'video_trimmer' %}active{% endif %}" data-nav="trimmer">
+        <svg viewBox="0 0 24 24" class="mobile-nav-icon" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
+        <span class="mobile-nav-title">Video Trimmer</span>
+      </a>
+
+      <a href="/auto-clip" onclick="playGlassTick()" class="mobile-nav-link {% if active_page in ['auto_clip', 'auto_clip_editor'] %}active{% endif %}" data-nav="auto-clip">
+        <svg viewBox="0 0 24 24" class="mobile-nav-icon" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="3"/><polygon points="10 8 16 12 10 16 10 8" fill="currentColor"/></svg>
+        <span class="mobile-nav-title">Auto Clip</span>
+      </a>
+
+      <a href="/recent" onclick="playGlassTick()" class="mobile-nav-link {% if active_page == 'recent' %}active{% endif %}" data-nav="recent">
+        <svg viewBox="0 0 24 24" class="mobile-nav-icon" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span class="mobile-nav-title">Recent</span>
+        <span data-history-count class="mobile-link-badge">0</span>
+      </a>
+
+      <a href="/jobs" onclick="playGlassTick()" class="mobile-nav-link {% if active_page in ['jobs', 'job_details'] %}active{% endif %}" data-nav="jobs">
+        <svg viewBox="0 0 24 24" class="mobile-nav-icon" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+        <span class="mobile-nav-title">Jobs</span>
+        <span data-jobs-count class="mobile-link-badge">0</span>
+      </a>
+
+      <a href="/settings" onclick="playGlassTick()" class="mobile-nav-link {% if active_page == 'settings' %}active{% endif %}" data-nav="settings">
+        <svg viewBox="0 0 24 24" class="mobile-nav-icon" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span class="mobile-nav-title">Settings</span>
+      </a>
+    </div>
+
+    <div class="mobile-drawer-controls">
+      <button type="button" data-theme-toggle onclick="playGlassTick(); toggleClipGlassTheme()" class="mobile-ctrl-pill">
+        <span data-theme-icon>🌙</span>
+        <span>Switch Theme</span>
+      </button>
+      <button type="button" data-toggle-sound class="mobile-ctrl-pill">
+        <span data-sound-icon>🔊</span>
+        <span>Sound FX</span>
+      </button>
+    </div>
+
+    <div class="mobile-drawer-foot">
+      <a href="/how-it-works">How It Works</a>
+      <a href="/faq">FAQ</a>
+      <a href="/design">Design</a>
+      <a href="/terms">Terms</a>
+      <a href="/privacy">Privacy</a>
+      <a href="/copyright">DMCA</a>
+    </div>
+  </nav>
+</div>

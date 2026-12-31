@@ -95,6 +95,8 @@ def test_playwright_desktop_workflows(live_server_url):
             assert "ClipGlass" in page.title()
             page.evaluate("() => { if (window.skipIntro) window.skipIntro(); }")
             page.wait_for_function("() => document.body.classList.contains('ready')", timeout=4000)
+            assert page.locator("#sideDock").is_visible()
+            assert not page.locator("#mobileTopHeader").is_visible()
             page.click("#btnExplode")
             assert "Assemble" in page.inner_text("#explodeLabel")
             page.click("#dockEq")
@@ -293,9 +295,11 @@ def test_playwright_settings_responsive_theme_and_accent(live_server_url):
                 assert custom_var == "#14b8a6"
                 assert "#14B8A6" in page_m.inner_text("#accentBadgeText")
 
-                pad_box = page_m.locator("#colorPadArea").bounding_box()
+                pad_loc = page_m.locator("#colorPadArea")
+                pad_loc.scroll_into_view_if_needed()
+                pad_box = pad_loc.bounding_box()
                 assert pad_box and pad_box["width"] > 100 and pad_box["height"] > 80
-                page_m.mouse.click(pad_box["x"] + pad_box["width"] * 0.72, pad_box["y"] + pad_box["height"] * 0.25)
+                pad_loc.click(position={"x": round(pad_box["width"] * 0.72), "y": round(pad_box["height"] * 0.25)})
                 pad_hex = page_m.input_value("#accentHexInput")
                 assert pad_hex.startswith("#") and len(pad_hex) == 7 and pad_hex != "#14B8A6"
 
@@ -312,38 +316,75 @@ def test_playwright_settings_responsive_theme_and_accent(live_server_url):
 
 
 def test_playwright_mobile_layout_and_zero_errors(live_server_url):
-    routes = ["/", "/downloader", "/video-trimmer", "/auto-clip", "/auto-clip/editor", "/studio", "/settings", "/faq", "/terms", "/privacy"]
+    routes = ["/", "/downloader", "/video-trimmer", "/auto-clip", "/auto-clip/editor", "/studio", "/settings", "/faq", "/terms", "/privacy", "/jobs", "/recent", "/design"]
     with playwright_sync.sync_playwright() as p:
         browser = _launch_headless_browser(p)
-        context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True)
-        page = context.new_page()
-        page_errors = []
-        page.on("pageerror", lambda err: page_errors.append(str(err)))
-        page.on("dialog", lambda dialog: dialog.accept())
-
         try:
-            for route in routes:
-                resp = page.goto(f"{live_server_url}{route}", wait_until="domcontentloaded")
-                assert resp is not None and resp.status == 200, f"Route {route} returned {resp.status if resp else None}"
-                metrics = page.evaluate("() => ({ scrollW: document.documentElement.scrollWidth, innerW: window.innerWidth })")
-                # Allow <= 2px subpixel tolerance on mobile glass glow blurs
-                assert metrics["scrollW"] <= metrics["innerW"] + 2, f"Horizontal overflow on mobile {route}: {metrics}"
+            # Verify both Mobile (390x844) and Tablet (768x1024) use Top Hamburger Navbar (NO bottom bar) with zero horizontal overflow
+            for vp_name, vp_w, vp_h in [("narrow_mobile", 320, 700), ("mobile", 390, 844), ("tablet", 768, 1024)]:
+                context = browser.new_context(viewport={"width": vp_w, "height": vp_h}, is_mobile=(vp_name != "tablet"), has_touch=True)
+                page = context.new_page()
+                page_errors = []
+                page.on("pageerror", lambda err: page_errors.append(str(err)))
+                page.on("dialog", lambda dialog: dialog.accept())
 
-            # Check /downloader URL bar buttons stay inside 390px viewport and bottom nav labels don't truncate
-            page.goto(f"{live_server_url}/downloader", wait_until="domcontentloaded")
-            inspect_box = page.locator("#inspectBtn").bounding_box()
-            assert inspect_box and (inspect_box["x"] + inspect_box["width"]) <= 390, f"Inspect button overflows mobile viewport: {inspect_box}"
-            nav_trunc = page.evaluate("""() => Array.from(document.querySelectorAll('.dock-label')).filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.textContent)""")
-            assert nav_trunc == [], f"Bottom dock labels truncated on mobile: {nav_trunc}"
+                try:
+                    for route in routes:
+                        resp = page.goto(f"{live_server_url}{route}", wait_until="domcontentloaded")
+                        assert resp is not None and resp.status == 200, f"Route {route} on {vp_name} returned {resp.status if resp else None}"
+                        if route == "/":
+                            page.evaluate("() => { if (window.skipIntro) window.skipIntro(); }")
+                            page.wait_for_function("() => document.body.classList.contains('ready')", timeout=3000)
 
-            # Check /video-trimmer quick fetch button fits within 390px viewport
-            page.goto(f"{live_server_url}/video-trimmer", wait_until="domcontentloaded")
-            fetch_box = page.locator("#quickVideoFetchBtn").bounding_box()
-            assert fetch_box and (fetch_box["x"] + fetch_box["width"]) <= 390, f"Fetch Video button overflows mobile viewport: {fetch_box}"
+                        # Top hamburger navbar visible at top; bottom/side dock hidden (no bottom bar!)
+                        topbar = page.locator("#mobileTopHeader")
+                        assert topbar.is_visible(), f"Top hamburger navbar missing on {vp_name} {route}"
+                        top_box = topbar.bounding_box()
+                        assert top_box and top_box["y"] == 0 and top_box["height"] <= 68, f"Top navbar misplaced on {vp_name} {route}: {top_box}"
+                        assert not page.locator("#sideDock").is_visible(), f"Bottom/side dock must stay hidden on {vp_name} {route}"
 
-            assert page_errors == [], f"Uncaught page errors on mobile: {page_errors}"
+                        metrics = page.evaluate("() => ({ scrollW: document.documentElement.scrollWidth, innerW: window.innerWidth })")
+                        assert metrics["scrollW"] <= metrics["innerW"] + 2, f"Horizontal overflow on {vp_name} ({vp_w}px) {route}: {metrics}"
+
+                    # Exercise Hamburger Menu open/close and check labels aren't truncated
+                    page.goto(f"{live_server_url}/auto-clip", wait_until="domcontentloaded")
+                    page.click("#mobileMenuBtn")
+                    assert page.locator("#mobileMenuDrawer").is_visible()
+                    assert page.get_attribute("#mobileMenuBtn", "aria-expanded") == "true"
+                    nav_trunc = page.evaluate("""() => Array.from(document.querySelectorAll('.mobile-nav-title')).filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.textContent)""")
+                    assert nav_trunc == [], f"Hamburger drawer nav labels truncated on {vp_name}: {nav_trunc}"
+                    page.click("#mobileMenuCloseBtn")
+                    assert not page.locator("#mobileMenuDrawer").is_visible()
+                    assert page.get_attribute("#mobileMenuBtn", "aria-expanded") == "false"
+
+                    # Verify mobile/tablet header buttons: Theme toggle & Session History drawer
+                    init_theme = page.get_attribute("html", "data-theme") or "dark"
+                    page.click("#mobileThemeToggle")
+                    assert page.get_attribute("html", "data-theme") != init_theme
+                    page.click("#mobileThemeToggle")
+                    assert page.get_attribute("html", "data-theme") == init_theme
+
+                    page.click("#mobileSessionBtn")
+                    assert page.locator("#sessionHistoryDrawer").is_visible()
+                    page.keyboard.press("Escape")
+                    assert not page.locator("#sessionHistoryDrawer").is_visible()
+
+                    # Ensure key interactive URL bar controls fit cleanly inside viewport
+                    fetch_clip_box = page.locator("#clipFetchBtn").bounding_box()
+                    assert fetch_clip_box and (fetch_clip_box["x"] + fetch_clip_box["width"]) <= vp_w
+
+                    page.goto(f"{live_server_url}/downloader", wait_until="domcontentloaded")
+                    inspect_box = page.locator("#inspectBtn").bounding_box()
+                    assert inspect_box and (inspect_box["x"] + inspect_box["width"]) <= vp_w
+
+                    page.goto(f"{live_server_url}/video-trimmer", wait_until="domcontentloaded")
+                    fetch_box = page.locator("#quickVideoFetchBtn").bounding_box()
+                    assert fetch_box and (fetch_box["x"] + fetch_box["width"]) <= vp_w
+
+                    assert page_errors == [], f"Uncaught page errors on {vp_name}: {page_errors}"
+                finally:
+                    context.close()
         finally:
-            context.close()
             browser.close()
 
 

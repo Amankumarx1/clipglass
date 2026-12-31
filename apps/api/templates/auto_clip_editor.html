@@ -25,7 +25,7 @@
   <!-- Main Split Editor Workspace -->
   <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
     <!-- Left: Video Canvas with 9:16 Safe Zone Overlay & Framing Guide -->
-    <div class="lg:col-span-8 flex flex-col items-center justify-center bg-[#12131a] rounded-3xl p-6 relative overflow-hidden min-h-[480px] border border-white/10 shadow-2xl">
+    <div class="lg:col-span-8 flex flex-col items-center justify-center bg-[#12131a] rounded-3xl p-4 sm:p-6 relative overflow-hidden min-h-[380px] sm:min-h-[480px] border border-white/10 shadow-2xl">
       <div class="relative w-full max-w-[320px] aspect-[9/16] bg-[#090a0f] rounded-2xl overflow-hidden shadow-2xl border border-white/10 flex items-center justify-center group">
         <!-- Mock Video Stream -->
         <img id="editorVideoImg" src="/static/samples/nature_sample.jpg" onerror="this.src='https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=720&auto=format&fit=crop&q=80'" alt="Video Frame" class="w-full h-full object-cover">
@@ -220,17 +220,17 @@
     <!-- Timeline Tracks -->
     <div class="flex flex-col gap-2 bg-[#17181D] p-3 rounded-2xl border border-white/10">
       <!-- Video Track -->
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-3 min-w-0">
         <span class="w-16 text-[10px] font-semibold text-[#8B8D98] uppercase tracking-wider shrink-0">Video</span>
-        <div id="timelineVideoTrack" class="flex-1 h-8 bg-[#24252B] rounded-lg border border-white/10 flex items-center px-3 text-[10px] text-white">
+        <div id="timelineVideoTrack" class="flex-1 min-w-0 truncate h-8 bg-[#24252B] rounded-lg border border-white/10 flex items-center px-3 text-[10px] text-white">
           Clip Source Track
         </div>
       </div>
 
       <!-- Audio Track -->
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-3 min-w-0">
         <span class="w-16 text-[10px] font-semibold text-[#8B8D98] uppercase tracking-wider shrink-0">Audio</span>
-        <div class="flex-1 h-8 bg-[#24252B] rounded-lg border border-white/10 flex items-center px-3">
+        <div class="flex-1 min-w-0 h-8 bg-[#24252B] rounded-lg border border-white/10 flex items-center px-3">
           <div class="w-full flex items-center gap-1 opacity-60">
             <span class="h-3 w-1 bg-[#8655FF] rounded-full"></span>
             <span class="h-5 w-1 bg-[#8655FF] rounded-full"></span>
@@ -242,9 +242,9 @@
       </div>
 
       <!-- Caption Track -->
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-3 min-w-0">
         <span class="w-16 text-[10px] font-semibold text-[#8B8D98] uppercase tracking-wider shrink-0">Caption</span>
-        <div id="timelineCaptionTrack" class="flex-1 h-8 bg-[#24252B] rounded-lg border border-white/10 flex items-center px-3 text-[10px] text-yellow-300">
+        <div id="timelineCaptionTrack" class="flex-1 min-w-0 truncate h-8 bg-[#24252B] rounded-lg border border-white/10 flex items-center px-3 text-[10px] text-yellow-300">
           "THIS MOMENT CHANGED EVERYTHING"
         </div>
       </div>

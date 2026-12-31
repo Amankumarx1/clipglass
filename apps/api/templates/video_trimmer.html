@@ -14,7 +14,7 @@
     </p>
 
     <!-- Top Action Bar -->
-    <div class="flex items-center gap-2.5 mt-2">
+    <div class="flex flex-wrap items-center justify-center gap-2.5 mt-2">
       <button type="button" onclick="toggleVideoImportDrawer('pc')"
         class="btn-pill-blue px-5 py-2 text-xs font-bold tracking-wider uppercase text-white shadow-[0_0_20px_rgba(255,90,31,0.4)] flex items-center gap-1.5 cursor-pointer">
         <span>+ Import Video</span>
@@ -38,7 +38,7 @@
     </div>
 
     <!-- Import Tabs -->
-    <div class="flex items-center gap-2 border-b border-white/10 pb-2">
+    <div class="cg-tabs-wrap border-b border-white/10 pb-2">
       <button type="button" id="vImportTabPcBtn" onclick="switchVideoImportTab('pc')"
         class="px-4 py-1.5 rounded-full text-xs font-semibold bg-[#ff5a1f] text-white">
         <span>Upload from PC</span>
@@ -291,10 +291,10 @@
 
         <!-- Draggable Trim Range Selection Box -->
         <div id="trimSelectionBox"
-          class="absolute top-0 bottom-0 left-[4.67%] right-[25.23%] bg-[#ff5a1f]/20 border-y border-[#ff5a1f] backdrop-blur-[1px] z-10 flex justify-between cursor-grab active:cursor-grabbing">
+          class="cg-touch-none absolute top-0 bottom-0 left-[4.67%] right-[25.23%] bg-[#ff5a1f]/20 border-y border-[#ff5a1f] backdrop-blur-[1px] z-10 flex justify-between cursor-grab active:cursor-grabbing">
           <!-- Left Handle (Trim In) -->
           <div id="trimHandleStart" title="Drag to adjust Start Time"
-            class="w-3.5 h-full bg-[#ff5a1f] rounded-l-md flex items-center justify-center cursor-ew-resize hover:brightness-125 z-20">
+            class="cg-touch-none w-3.5 h-full bg-[#ff5a1f] rounded-l-md flex items-center justify-center cursor-ew-resize hover:brightness-125 z-20">
           </div>
 
           <!-- Floating Range Info -->
@@ -306,7 +306,7 @@
 
           <!-- Right Handle (Trim Out) -->
           <div id="trimHandleEnd" title="Drag to adjust End Time"
-            class="w-3.5 h-full bg-[#ff5a1f] rounded-r-md flex items-center justify-center cursor-ew-resize hover:brightness-125 z-20">
+            class="cg-touch-none w-3.5 h-full bg-[#ff5a1f] rounded-r-md flex items-center justify-center cursor-ew-resize hover:brightness-125 z-20">
           </div>
         </div>
 
@@ -318,7 +318,7 @@
 
     <!-- Start / End Time Fields as Small Dark Pills & Actions -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
-      <div class="flex items-center gap-3">
+      <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
         <div class="bg-[#0e0f16] px-4 py-2 rounded-full border border-white/10 flex items-center gap-2">
           <span class="text-[10px] uppercase font-semibold text-[#8B8D98]">Start</span>
           <input type="text" id="trimStartInput" value="00:00:10" onchange="handleStartInputChange()"
@@ -331,7 +331,7 @@
         </div>
       </div>
 
-      <div class="flex items-center gap-3 self-end sm:self-auto">
+      <div class="flex flex-wrap items-center gap-2.5 sm:gap-3 w-full sm:w-auto justify-end">
         <button type="button" onclick="previewTrimmedClip()"
           class="px-5 py-2.5 rounded-full bg-[#181924] hover:bg-[#222332] text-white text-xs font-semibold border border-white/10 cursor-pointer">
           Preview Clip

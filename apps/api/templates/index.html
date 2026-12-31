@@ -51,7 +51,7 @@
     href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,300;0,400;0,500;0,600;0,700;1,700&family=Space+Grotesk:wght@500;600;700;800&display=swap"
     onload="this.onload=null;this.rel='stylesheet'">
   <noscript><link href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,300;0,400;0,500;0,600;0,700;1,700&family=Space+Grotesk:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
-  <link rel="stylesheet" href="/static/css/liquid-glass.css?v=20261231c">
+  <link rel="stylesheet" href="/static/css/liquid-glass.css?v=20261231g">
   <script>
     window.playGlassTick = window.playGlassTick || function() {};
     window.playGlassPop = window.playGlassPop || function() {};
@@ -328,7 +328,8 @@
     body:not(.ready) .cad-tools,
     body:not(.ready) .trust-badge,
     body:not(.ready) .hp-dots,
-    body:not(.ready) .after {
+    body:not(.ready) .after,
+    body:not(.ready) .mobile-topbar {
       opacity: 0 !important;
       visibility: hidden !important;
       pointer-events: none !important;
@@ -758,11 +759,12 @@
       color: #6d7080
     }
 
-    /* Responsive adjustments */
+    /* Responsive adjustments — Tablet & Mobile use Top Hamburger Navbar (no bottom bar) */
     @media(max-width:1023px) {
       .stage {
         padding-left: 0;
-        padding-bottom: 70px;
+        padding-top: 64px;
+        padding-bottom: 24px;
       }
 
       .plate-right {
@@ -771,33 +773,42 @@
 
       .hp-dots {
         left: 50%;
-        bottom: 18vh
+        bottom: 22vh
       }
 
       .copy {
-        left: 7vw;
-        right: 7vw;
-        top: 66%;
+        left: 6vw;
+        right: 6vw;
+        top: 62%;
         max-width: none
       }
 
       .kw {
-        left: 7vw;
-        right: 7vw;
-        top: 66%;
+        left: 6vw;
+        right: 6vw;
+        top: 62%;
         max-width: none
       }
 
       .trust-badge {
-        bottom: 2vh;
+        bottom: 2.5vh;
         right: 50%;
         translate: 50% 0
       }
 
       .cad-tools {
-        top: 20px;
+        top: 74px;
         right: 50%;
-        translate: 50% 0
+        translate: 50% 0;
+        max-width: calc(100vw - 24px);
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px;
+      }
+
+      #skip {
+        top: 74px;
+        right: 4vw;
       }
 
       .hint {
@@ -820,7 +831,99 @@
     @media(max-width:1023px) {
       .after {
         padding-left: 0;
-        padding-bottom: 70px;
+        padding-bottom: 20px;
+      }
+    }
+
+    @media(max-width:640px) {
+      .stage {
+        min-height: 660px;
+        height: 100dvh;
+        padding-top: 66px;
+        padding-bottom: 18px;
+      }
+
+      .cad-tools {
+        top: 70px;
+      }
+
+      .cad-btn {
+        padding: 6px 11px;
+        font-size: 10px;
+        gap: 5px;
+      }
+
+      .hp-dots {
+        bottom: auto;
+        top: 44%;
+      }
+
+      .copy,
+      .kw {
+        left: 5vw;
+        right: 5vw;
+        top: 50%;
+        translate: 0 0;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+
+      .kw-item {
+        align-items: center;
+      }
+
+      .hero-title {
+        font-size: clamp(32px, 10vw, 46px);
+      }
+
+      .hero-sub {
+        margin-top: 10px;
+        font-size: 13.5px;
+      }
+
+      .hero-actions {
+        margin-top: 18px;
+      }
+
+      .btn-get-started {
+        padding: 12px 26px;
+        font-size: 12px;
+      }
+
+      .hero-carousel-ctrl {
+        margin-top: 18px;
+        justify-content: center;
+      }
+
+      .trust-badge {
+        bottom: 14px;
+        padding: 7px 14px;
+        font-size: 11px;
+        gap: 10px;
+      }
+
+      .sec {
+        padding: 72px 0 16px;
+      }
+
+      .lb {
+        flex-wrap: wrap;
+        border-radius: 20px;
+        padding: 10px;
+        gap: 8px;
+      }
+
+      .lb input {
+        flex: 1 1 160px;
+        padding: 8px 10px;
+        font-size: 14px;
+      }
+
+      .lb .gb {
+        padding: 11px 18px;
+        flex: 1 1 auto;
       }
     }
 
@@ -1363,7 +1466,7 @@
     #sessionHistoryDrawer {
       position: fixed;
       inset: 0;
-      z-index: 200;
+      z-index: 1100;
     }
     #sessionHistoryDrawer .cg-drawer-backdrop {
       position: absolute;
@@ -1480,7 +1583,9 @@
   <i class="lbx t"></i><i class="lbx b"></i>
   <canvas id="gl" aria-hidden="true"></canvas>
 
-  <!-- Left Vertical Sidebar Dock with ClipGlass Logo (Unified across all pages) -->
+  {% include "_mobile_nav.html" %}
+
+  <!-- Left Vertical Sidebar Dock with ClipGlass Logo (Desktop >= 1024px) -->
   <aside class="side-dock" id="sideDock" aria-label="Universal Navigation Dock">
     <!-- Top: Faceted Crimson/Orange Headphone Logo -->
     <a href="/" onclick="playGlassTick()" class="dock-logo" title="ClipGlass Home" aria-label="ClipGlass Home">
@@ -2711,8 +2816,8 @@
     </div>
   </div>
 
-  <script src="/static/js/navbar.js?v=20261231c"></script>
-  <script src="/static/js/app.js?v=20261231c"></script>
+  <script src="/static/js/navbar.js?v=20261231g"></script>
+  <script src="/static/js/app.js?v=20261231g"></script>
 </body>
 
 </html>
