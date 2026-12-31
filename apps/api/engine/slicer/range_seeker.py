@@ -5,7 +5,7 @@ from typing import Tuple, Optional, Dict
 
 def slice_with_ffmpeg_range_seek(
     video_url: str,
-    audio_url: str,
+    audio_url: Optional[str],
     start_sec: float,
     end_sec: float,
     output_path: str,
@@ -16,7 +16,7 @@ def slice_with_ffmpeg_range_seek(
 ) -> Tuple[bool, Optional[str], Optional[str]]:
     """
     Direct FFmpeg HTTP range seeking fallback.
-    Places `-ss` before `-i` on separate DASH video and audio URLs to trigger
+    Places `-ss` before `-i` on separate DASH or single muxed stream URLs to trigger
     HTTP Range header seeks, downloading only the padded window.
     """
     if not shutil.which("ffmpeg"):
@@ -38,16 +38,20 @@ def slice_with_ffmpeg_range_seek(
             header_lines.append(f"{k}: {v}\r\n")
     headers_str = "".join(header_lines)
 
+    single_input = not audio_url or audio_url == video_url
+
     # First attempt: Lossless stream copy
     cmd = ["ffmpeg", "-y"]
     if headers_str:
         cmd.extend(["-headers", headers_str])
     cmd.extend(["-ss", f"{pad_start:.2f}", "-i", video_url])
 
-    if headers_str:
-        cmd.extend(["-headers", headers_str])
+    if not single_input and audio_url:
+        if headers_str:
+            cmd.extend(["-headers", headers_str])
+        cmd.extend(["-ss", f"{pad_start:.2f}", "-i", audio_url])
+
     cmd.extend([
-        "-ss", f"{pad_start:.2f}", "-i", audio_url,
         "-t", f"{dur:.2f}",
         "-c:v", "copy",
         "-c:a", "aac",
@@ -65,10 +69,11 @@ def slice_with_ffmpeg_range_seek(
         if headers_str:
             cmd_reencode.extend(["-headers", headers_str])
         cmd_reencode.extend(["-ss", f"{pad_start:.2f}", "-i", video_url])
-        if headers_str:
-            cmd_reencode.extend(["-headers", headers_str])
+        if not single_input and audio_url:
+            if headers_str:
+                cmd_reencode.extend(["-headers", headers_str])
+            cmd_reencode.extend(["-ss", f"{pad_start:.2f}", "-i", audio_url])
         cmd_reencode.extend([
-            "-ss", f"{pad_start:.2f}", "-i", audio_url,
             "-t", f"{dur:.2f}",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
             "-c:a", "aac",

@@ -23,17 +23,24 @@ def score_heuristic_moments(
     winning short-form moments with zero external API dependencies.
     """
     dur = min(video_duration, signals.duration_seconds)
-    if dur < target_duration_min:
+    if dur <= 2:
         return []
 
-    window_dur = int((target_duration_min + target_duration_max) / 2)
+    eff_min = target_duration_min
+    eff_max = target_duration_max
+    if dur < target_duration_min:
+        # Gracefully adapt for short-form Reels/Shorts (< 20s) by selecting the full or cohesive span
+        eff_min = max(3, dur)
+        eff_max = max(eff_min, dur)
+
+    window_dur = int((eff_min + eff_max) / 2)
     step = 4  # 4-second sliding resolution
     raw_candidates: List[ScoredMoment] = []
 
-    for t_start in range(0, max(1, dur - target_duration_min), step):
+    for t_start in range(0, max(1, dur - eff_min + 1), step):
         t_end = min(dur, t_start + window_dur)
         w_len = t_end - t_start
-        if w_len < target_duration_min:
+        if w_len < eff_min:
             continue
 
         # 1. Hook Score (First 4 seconds energy)
@@ -75,8 +82,8 @@ def score_heuristic_moments(
             raw_end=float(t_end),
             sentences=sentences,
             words=words,
-            min_duration=float(target_duration_min),
-            max_duration=float(target_duration_max),
+            min_duration=float(eff_min),
+            max_duration=float(eff_max),
             video_duration=float(dur)
         )
         snapped_dur = round(snapped_end - snapped_start, 2)

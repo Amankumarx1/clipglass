@@ -60,6 +60,8 @@ class Settings(BaseSettings):
 
     YOUTUBE_PROXY: str = ""
     YOUTUBE_COOKIES_FILE: str = ""
+    INSTAGRAM_PROXY: str = ""
+    INSTAGRAM_COOKIES_FILE: str = ""
 
     # Auto Clip Engine Settings
     CLIP_DURATION_CAP: int = 14400  # 4 hours cap for Auto Clip / Long Gameplay & Streams

@@ -41,14 +41,15 @@ def slice_winning_moment(
     if dash_formats:
         v_url = (dash_formats.get("video") or {}).get("url")
         a_url = (dash_formats.get("audio") or {}).get("url")
+        headers = dash_formats.get("http_headers") or (dash_formats.get("video") or {}).get("http_headers")
 
     # If stream URLs are missing or primary failed with 403/Forbidden, refresh signed tokens
-    if not v_url or not a_url or (err and ("403" in err or "Forbidden" in err or "expired" in err)):
+    if not v_url or (err and ("403" in err or "Forbidden" in err or "expired" in err)):
         fresh_v, fresh_a, fresh_hdrs = refresh_dash_stream_urls(url)
-        if fresh_v and fresh_a:
+        if fresh_v:
             v_url, a_url, headers = fresh_v, fresh_a, fresh_hdrs
 
-    if v_url and a_url:
+    if v_url:
         ok_ff, path_ff, err_ff = slice_with_ffmpeg_range_seek(
             video_url=v_url,
             audio_url=a_url,

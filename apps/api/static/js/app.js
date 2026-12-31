@@ -33,13 +33,41 @@
   }
   window.saveToSessionHistory = saveToSessionHistory;
 
-  // Global YouTube URL validation
-  function isValidYouTubeUrl(url) {
+  // Global Media URL validation (YouTube + Instagram Reels/Posts/TV)
+  function isValidMediaUrl(url) {
     if (!url) return false;
-    const re = /^(https?:\/\/)?(www\.|m\.)?(youtube\.com\/(watch\?v=|shorts\/|live\/)|youtu\.be\/)[a-zA-Z0-9_-]{11}/i;
-    return re.test(url.trim());
+    const val = String(url).trim();
+    const withScheme = /^https?:\/\//i.test(val) ? val : ('https://' + val);
+    try {
+      const u = new URL(withScheme);
+      const host = u.hostname.toLowerCase();
+      if (u.username || u.password) return false;
+      if (u.port && u.port !== '80' && u.port !== '443') return false;
+      if (['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be'].includes(host)) {
+        let vid = '';
+        if (host === 'youtu.be') vid = u.pathname.replace(/^\/+/, '').split('/')[0] || '';
+        else if (u.pathname.startsWith('/watch')) vid = u.searchParams.get('v') || '';
+        else if (u.pathname.startsWith('/shorts/')) vid = (u.pathname.split('/shorts/')[1] || '').split('/')[0] || '';
+        else if (u.pathname.startsWith('/live/')) vid = (u.pathname.split('/live/')[1] || '').split('/')[0] || '';
+        else if (u.pathname.startsWith('/embed/')) vid = (u.pathname.split('/embed/')[1] || '').split('/')[0] || '';
+        return /^[a-zA-Z0-9_-]{11}$/.test(vid);
+      }
+      if (['instagram.com', 'www.instagram.com', 'm.instagram.com', 'instagr.am', 'www.instagr.am'].includes(host)) {
+        if (u.pathname.includes('..') || u.pathname.includes('\\')) return false;
+        const m = u.pathname.match(/^\/(?:([A-Za-z0-9._]{1,30})\/)?(reel|reels|p|tv)\/([A-Za-z0-9_-]{5,64})(?:\/embed\/?|\/?)$/);
+        if (!m) return false;
+        const reserved = ['share', 'accounts', 'explore', 'stories', 'direct', 'api', 'developer', 'legal', 'about', 'privacy', 'terms', 'reels', 'audio'];
+        if (m[1] && reserved.includes(m[1].toLowerCase())) return false;
+        if (reserved.includes(m[3].toLowerCase())) return false;
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
   }
-  window.isValidYouTubeUrl = isValidYouTubeUrl;
+  window.isValidMediaUrl = isValidMediaUrl;
+  window.isValidYouTubeUrl = isValidMediaUrl;
 
   // Safe HTML escaping helper to prevent XSS when rendering untrusted video/job metadata
   function escapeHtml(val) {

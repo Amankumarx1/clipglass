@@ -144,7 +144,7 @@ async def create_clip_job(request: Request, body: ClipJobCreateRequest):
                 detail=err.model_dump() if err else {
                     "code": "invalid-media-url",
                     "title": "Invalid Media URL",
-                    "explanation": "Auto Clip currently supports public YouTube videos (youtube.com or youtu.be).",
+                    "explanation": "Auto Clip supports public YouTube videos (youtube.com, youtu.be) and Instagram Reels (instagram.com/reel/...).",
                     "suggestedAction": "Please paste a valid YouTube video link."
                 }
             )

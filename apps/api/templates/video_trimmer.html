@@ -83,9 +83,9 @@
 
     <!-- URL Import Section -->
     <div id="vImportUrlSection" class="hidden flex flex-col gap-3">
-      <p class="text-xs text-[#8B8D98]">Paste any YouTube or video stream link to load and cut in Trimmer:</p>
+      <p class="text-xs text-[#8B8D98]">Paste any YouTube, Instagram Reel, or video stream link to load and cut in Trimmer:</p>
       <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
-        <input type="url" id="importVideoUrlInput" placeholder="https://www.youtube.com/watch?v=..."
+        <input type="url" id="importVideoUrlInput" placeholder="https://www.youtube.com/watch?v=... or https://www.instagram.com/reel/..."
           class="flex-1 min-w-0 w-full bg-[#0e0f16] h-10 px-4 rounded-full text-xs text-white border border-white/10 outline-none"
           onkeydown="if(event.key === 'Enter') { event.preventDefault(); fetchVideoFromUrl(); }" />
         <div class="flex items-center gap-2 shrink-0 ml-auto sm:ml-0">
@@ -107,7 +107,7 @@
     <div class="flex items-center gap-2 flex-1 min-w-0 w-full sm:w-auto pl-1 sm:pl-0">
       <span class="text-[#ff5a1f] text-xs font-bold shrink-0">🔗</span>
       <input type="url" id="quickVideoUrlInput"
-        placeholder="Paste YouTube link to fetch & load video directly into trimmer..."
+        placeholder="Paste YouTube or Instagram Reel link to fetch &amp; load video directly into trimmer..."
         class="flex-1 min-w-0 w-full bg-transparent text-xs text-white outline-none font-normal placeholder:text-[#8B8D98]"
         onkeydown="if(event.key === 'Enter') { event.preventDefault(); fetchVideoFromUrl(); }" />
     </div>
@@ -133,7 +133,7 @@
       <div class="flex items-center justify-between pb-1">
         <div class="min-w-0 flex-1 pr-3">
           <h2 id="trimmerVideoTitle" class="font-medium text-base text-white truncate">Ready to import video</h2>
-          <p id="trimmerVideoMeta" class="text-xs text-[#8B8D98] mt-0.5">MP4, WebM, MOV or YouTube link</p>
+          <p id="trimmerVideoMeta" class="text-xs text-[#8B8D98] mt-0.5">MP4, WebM, MOV, YouTube or Instagram Reel</p>
         </div>
         <span id="trimmerTag" class="px-2.5 py-0.5 rounded-full bg-white/5 text-[#8B8D98] text-[11px] font-bold shrink-0">AWAITING VIDEO</span>
       </div>
@@ -152,7 +152,7 @@
           <div id="trimmerPromptContent" class="flex flex-col items-center justify-center gap-2">
             <div class="w-12 h-12 rounded-full bg-white/5 text-white flex items-center justify-center text-xl">🎞</div>
             <p class="font-medium text-xs text-white">Click to import video from PC, URL, or Downloader</p>
-            <p class="text-[11px] text-[#8B8D98]">Supports MP4, WebM, MOV, and YouTube links</p>
+            <p class="text-[11px] text-[#8B8D98]">Supports MP4, WebM, MOV, YouTube &amp; Instagram Reels</p>
           </div>
         </div>
 
@@ -1310,7 +1310,7 @@
           return;
         } else if (trimRes.status === 413) {
           resetExportBtnText();
-          showToast('Direct upload exceeds the 4.5 MB deployment limit. Paste a YouTube link or use a file under 4.5 MB.', 'error');
+          showToast('Direct upload exceeds the 4.5 MB deployment limit. Paste a YouTube/Instagram link or use a file under 4.5 MB.', 'error');
           return;
         }
       } catch (err) {
@@ -1352,7 +1352,7 @@
           return;
         } else if (trimRes.status === 413) {
           resetExportBtnText();
-          showToast('Direct upload exceeds the 4.5 MB deployment limit. Paste a YouTube link or use a file under 4.5 MB.', 'error');
+          showToast('Direct upload exceeds the 4.5 MB deployment limit. Paste a YouTube/Instagram link or use a file under 4.5 MB.', 'error');
           return;
         } else {
           const errJson = await trimRes.json().catch(() => ({}));
@@ -1371,7 +1371,7 @@
     // Local blob fallback only when a local file URL was directly loaded without server upload
     if (!localVideoUrl) {
       resetExportBtnText();
-      showToast('Please load a real YouTube link or upload a video file first.', 'error');
+      showToast('Please load a real YouTube or Instagram Reel link or upload a video file first.', 'error');
       return;
     }
     resetExportBtnText();

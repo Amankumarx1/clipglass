@@ -57,7 +57,7 @@ def run_zero_download_pipeline(
     # =========================================================================
     # STAGE 1: Zero-Video Metadata & Signal Probe (0 MB Video)
     # =========================================================================
-    report("probe", 10.0, "Probing YouTube metadata and timeline signals (0 MB video)...")
+    report("probe", 10.0, "Probing media metadata and timeline signals (0 MB video)...")
 
     probe_res, err = probe_youtube_video(
         url=url,
@@ -69,7 +69,7 @@ def run_zero_download_pipeline(
         return False, [], err or FriendlyError(
             code="probe-failed",
             title="Inspection Failed",
-            explanation="Could not probe video signals from YouTube.",
+            explanation="Could not probe video signals from media source.",
             suggestedAction="Verify link accessibility."
         )
 
@@ -78,11 +78,16 @@ def run_zero_download_pipeline(
     audio_burst = None
     worst_audio_f = (probe_res.dash_formats or {}).get("worst_audio")
     if (not probe_res.has_captions or deep_audio) and worst_audio_f and worst_audio_f.get("url"):
-        report("probe", 20.0, "Streaming low-bitrate audio for energy & speech analysis (0 MB video)...")
+        from services.ytdlp_service import format_headers_for_ffmpeg
+        audio_hdrs = format_headers_for_ffmpeg(
+            (probe_res.dash_formats or {}).get("http_headers") or worst_audio_f.get("http_headers")
+        )
+        report("probe", 20.0, "Streaming audio for energy & speech analysis...")
         audio_loudness, audio_burst = stream_audio_energy(
             worst_audio_f["url"],
             duration_seconds=probe_res.duration,
-            temp_dir=job_dir
+            temp_dir=job_dir,
+            headers_str=audio_hdrs,
         )
         probe_audio_path = os.path.join(job_dir, "probe_audio.m4a")
         if not probe_res.sentences and os.path.exists(probe_audio_path) and os.path.getsize(probe_audio_path) > 1000:

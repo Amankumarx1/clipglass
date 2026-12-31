@@ -1,8 +1,11 @@
 import os
 import json
 import re
+import shutil
+import subprocess
 import tempfile
-from typing import List, Optional, Tuple
+from typing import Any, List, Optional, Tuple
+import numpy as np
 from schemas.clip import TranscriptWord, TranscriptSentence
 from app.config import settings
 
@@ -149,7 +152,22 @@ def transcribe_audio_whisper(audio_path: str) -> List[TranscriptSentence]:
             compute_type=settings.WHISPER_COMPUTE_TYPE,
             download_root=cache_dir,
         )
-        segments, _ = model.transcribe(audio_path, word_timestamps=True, beam_size=1)
+        audio_input: Any = audio_path
+        if shutil.which("ffmpeg") and os.path.exists(audio_path):
+            try:
+                pcm_proc = subprocess.run(
+                    [
+                        "ffmpeg", "-v", "error", "-i", audio_path,
+                        "-f", "s16le", "-acodec", "pcm_s16le", "-ar", "16000", "-ac", "1", "pipe:1",
+                    ],
+                    capture_output=True,
+                    timeout=60,
+                )
+                if pcm_proc.returncode == 0 and len(pcm_proc.stdout) >= 3200:
+                    audio_input = np.frombuffer(pcm_proc.stdout, dtype=np.int16).astype(np.float32) / 32768.0
+            except Exception:
+                pass
+        segments, _ = model.transcribe(audio_input, word_timestamps=True, beam_size=1)
         for seg in segments:
             words = []
             if seg.words:

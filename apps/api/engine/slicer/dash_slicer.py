@@ -4,6 +4,7 @@ import subprocess
 import shutil
 from typing import Tuple, Optional
 from app.config import settings
+from services.ytdlp_service import is_instagram_url
 
 def slice_with_ytdlp_sections(
     url: str,
@@ -41,7 +42,7 @@ def slice_with_ytdlp_sections(
 
     cmd = base_cmd + [
         "--download-sections", section_arg,
-        "-f", "bestvideo[height<=1080][vcodec^=avc1]+bestaudio[ext=m4a]/bestvideo[height<=1080]+bestaudio/best",
+        "-f", "bestvideo[aspect_ratio>=1][height<=1080][vcodec^=avc1]+bestaudio[ext=m4a]/bestvideo[aspect_ratio<1][width<=1080][vcodec^=avc1]+bestaudio[ext=m4a]/bestvideo[height<=1080]+bestaudio/best[height<=1080]/best",
         "--force-keyframes-at-cuts",
         "--no-playlist",
         "--quiet",
@@ -51,10 +52,18 @@ def slice_with_ytdlp_sections(
         url
     ]
 
-    if settings.YOUTUBE_PROXY:
-        cmd.extend(["--proxy", settings.YOUTUBE_PROXY])
-    if settings.YOUTUBE_COOKIES_FILE:
-        cmd.extend(["--cookies", settings.YOUTUBE_COOKIES_FILE])
+    if is_instagram_url(url):
+        ig_proxy = getattr(settings, "INSTAGRAM_PROXY", "") or settings.YOUTUBE_PROXY
+        ig_cookies = getattr(settings, "INSTAGRAM_COOKIES_FILE", "") or settings.YOUTUBE_COOKIES_FILE
+        if ig_proxy:
+            cmd.extend(["--proxy", ig_proxy])
+        if ig_cookies:
+            cmd.extend(["--cookies", ig_cookies])
+    else:
+        if settings.YOUTUBE_PROXY:
+            cmd.extend(["--proxy", settings.YOUTUBE_PROXY])
+        if settings.YOUTUBE_COOKIES_FILE:
+            cmd.extend(["--cookies", settings.YOUTUBE_COOKIES_FILE])
 
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_seconds)

@@ -69,11 +69,12 @@ def compute_audio_energy_from_file(
 def stream_audio_energy(
     audio_url: str,
     duration_seconds: int,
-    temp_dir: str
+    temp_dir: str,
+    headers_str: str = ""
 ) -> Tuple[List[float], List[float]]:
     """
-    Downloads only the lowest-bitrate audio track and computes loudness & burst signals.
-    Zero video is downloaded.
+    Downloads only the lowest-bitrate audio track (or strips video from progressive streams)
+    and computes loudness & burst signals.
     """
     if not audio_url or duration_seconds <= 0:
         return [0.0] * max(1, duration_seconds), [0.0] * max(1, duration_seconds)
@@ -82,15 +83,27 @@ def stream_audio_energy(
     audio_path = os.path.join(temp_dir, "probe_audio.m4a")
 
     try:
-        # Download lowest bitrate audio track via FFmpeg or direct curl
+        base_prefix = ["ffmpeg", "-y"]
+        if headers_str:
+            base_prefix.extend(["-headers", headers_str])
+
         cmd = [
-            "ffmpeg", "-y", "-i", audio_url,
+            *base_prefix, "-i", audio_url,
             "-t", str(duration_seconds),
             "-vn", "-c:a", "copy", audio_path
         ]
         subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=40)
 
-        if os.path.exists(audio_path):
+        if not os.path.exists(audio_path) or os.path.getsize(audio_path) < 512:
+            # Fallback transcode to AAC for non-AAC audio (e.g. WebM/Opus or progressive MP4)
+            cmd_aac = [
+                *base_prefix, "-i", audio_url,
+                "-t", str(duration_seconds),
+                "-vn", "-c:a", "aac", "-b:a", "64k", audio_path
+            ]
+            subprocess.run(cmd_aac, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=45)
+
+        if os.path.exists(audio_path) and os.path.getsize(audio_path) > 0:
             return compute_audio_energy_from_file(audio_path, duration_seconds)
     except Exception:
         pass

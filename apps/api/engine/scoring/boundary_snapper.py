@@ -15,8 +15,9 @@ def snap_to_sentence_boundaries(
     Snaps raw segment start and end points to natural sentence boundaries
     and pauses, while strictly respecting min and max duration bounds.
     """
-    raw_start = max(0.0, min(raw_start, video_duration - min_duration))
-    raw_end = max(raw_start + min_duration, min(raw_end, video_duration))
+    eff_min = min(float(min_duration), max(1.0, float(video_duration)))
+    raw_start = max(0.0, min(raw_start, max(0.0, video_duration - eff_min)))
+    raw_end = min(video_duration, max(raw_start + eff_min, min(raw_end, video_duration)))
 
     best_start = raw_start
     best_end = raw_end
@@ -41,10 +42,13 @@ def snap_to_sentence_boundaries(
         if w_ends:
             best_end = min(w_ends, key=lambda e: abs(e - raw_end))
 
-    # 3. Enforce duration bounds strictly
+    # 3. Enforce duration bounds strictly within video_duration
+    best_end = min(float(video_duration), best_end)
     dur = best_end - best_start
-    if dur < min_duration:
-        best_end = min(video_duration, best_start + min_duration)
+    if dur < eff_min:
+        best_end = min(float(video_duration), best_start + eff_min)
+        if best_end - best_start < eff_min and best_start > 0:
+            best_start = max(0.0, best_end - eff_min)
     elif dur > max_duration:
         best_end = best_start + max_duration
 

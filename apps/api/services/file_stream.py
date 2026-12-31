@@ -1,6 +1,7 @@
 import os
 import re
-from typing import Dict, Optional
+import urllib.parse
+from typing import Dict, Optional, Tuple
 from fastapi import Response
 from fastapi.responses import FileResponse, StreamingResponse
 
@@ -8,6 +9,26 @@ from fastapi.responses import FileResponse, StreamingResponse
 def is_vercel_runtime() -> bool:
     """Return True when executing inside Vercel Functions or Vercel Container runtime."""
     return bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"))
+
+
+def build_content_disposition(filename: str, inline: bool = False) -> Tuple[str, str]:
+    """
+    Build an HTTP latin-1-safe RFC 6266 Content-Disposition header alongside a clean ASCII fallback
+    filename so Unicode titles and emojis (common on YouTube & Instagram Reels) never raise UnicodeEncodeError.
+    """
+    disp = "inline" if inline else "attachment"
+    safe_utf8 = (filename or "clipglass_media").replace('"', "").replace("\r", "").replace("\n", "").strip()
+    if not safe_utf8:
+        safe_utf8 = "clipglass_media"
+    if "." in safe_utf8:
+        stem, ext = safe_utf8.rsplit(".", 1)
+        ascii_stem = re.sub(r'\s+', ' ', stem.encode("ascii", "ignore").decode("ascii")).strip(" ._")
+        ascii_ext = re.sub(r'[^a-zA-Z0-9]', '', ext)[:10] or "bin"
+        ascii_fallback = f"{ascii_stem or 'clipglass_media'}.{ascii_ext}"
+    else:
+        ascii_fallback = re.sub(r'\s+', ' ', safe_utf8.encode("ascii", "ignore").decode("ascii")).strip(" ._") or "clipglass_media"
+    encoded = urllib.parse.quote(safe_utf8, safe="")
+    return ascii_fallback, f'{disp}; filename="{ascii_fallback}"; filename*=UTF-8\'\'{encoded}'
 
 
 def build_media_download_response(
@@ -24,11 +45,20 @@ def build_media_download_response(
     streaming fallback on Vercel so responses stream past the non-streamed 4.5 MB cap.
     """
     file_size = os.path.getsize(file_path)
+    ascii_filename, default_cd = build_content_disposition(filename, inline=inline)
+    safe_cd = content_disposition
+    if safe_cd:
+        try:
+            safe_cd.encode("latin-1")
+        except UnicodeEncodeError:
+            safe_cd = default_cd
+    else:
+        safe_cd = default_cd
+
     headers: Dict[str, str] = {"Accept-Ranges": "bytes"}
     if extra_headers:
         headers.update(extra_headers)
-    if content_disposition:
-        headers["Content-Disposition"] = content_disposition
+    headers["Content-Disposition"] = safe_cd
 
     if range_header:
         range_match = re.match(r"bytes=(\d+)-(\d*)", range_header.strip())
@@ -55,9 +85,6 @@ def build_media_download_response(
                     "Content-Length": str(length),
                     "Content-Type": media_type,
                 }
-                if "Content-Disposition" not in range_headers:
-                    disp = "inline" if inline else "attachment"
-                    range_headers["Content-Disposition"] = f'{disp}; filename="{filename}"'
                 return StreamingResponse(
                     iter_range(),
                     status_code=206,
@@ -74,19 +101,15 @@ def build_media_download_response(
                         break
                     yield chunk
 
-        stream_headers = dict(headers)
-        if "Content-Disposition" not in stream_headers:
-            disp = "inline" if inline else "attachment"
-            stream_headers["Content-Disposition"] = f'{disp}; filename="{filename}"'
         return StreamingResponse(
             iter_stream(),
             media_type=media_type,
-            headers=stream_headers,
+            headers=dict(headers),
         )
 
     return FileResponse(
         path=file_path,
-        filename=filename,
+        filename=ascii_filename,
         media_type=media_type,
         headers=headers,
     )

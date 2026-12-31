@@ -1583,7 +1583,7 @@
         <div class="kw-item">
           <span class="kw-tag">01 — Input</span>
           <div class="kw-word">Paste.</div>
-          <div class="kw-sub">Drop in any YouTube video, Short or Music link.</div>
+          <div class="kw-sub">Drop in any YouTube video, Short, Music or Instagram Reel link.</div>
         </div>
         <div class="kw-item">
           <span class="kw-tag">02 — Select</span>
@@ -1678,7 +1678,7 @@
         <p class="lead rv">Download, trim, master and repurpose your media with effortless precision.</p>
         <div class="lbw rv">
           <form class="lb" id="f" data-tilt="4" novalidate>
-            <input id="url" aria-label="YouTube link" placeholder="Paste a link. Pick a quality." autocomplete="off">
+            <input id="url" aria-label="YouTube or Instagram link" placeholder="Paste a link. Pick a quality." autocomplete="off">
             <span id="urlBadge" class="url-status-badge" aria-live="polite" title="URL validation status"></span>
             <button type="button" class="pst" id="pst" aria-label="Paste from clipboard">📋</button>
             <button class="gb" id="gb">Inspect &amp; download</button>
@@ -1734,7 +1734,7 @@
         <div class="fan" id="fan">
           <div class="st" style="--c:#ff5a1f;--rgb:255,90,31"><b>01</b>
             <h3>Paste a link</h3>
-            <p>Drop in any YouTube video, Short or Music URL. The available formats are read in about two seconds.</p>
+            <p>Drop in any YouTube video, Short, Music or Instagram Reel URL. The available formats are read in about two seconds.</p>
           </div>
           <div class="st" style="--c:#f51f36;--rgb:245,31,54"><b>02</b>
             <h3>Choose a format</h3>
@@ -1964,9 +1964,21 @@
       try {
         const u = new URL(withScheme);
         const host = u.hostname.toLowerCase();
-        const allowed = ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be'];
-        if (!allowed.includes(host) || u.username || u.password) return { state: 'invalid', canonical: '' };
+        const ytHosts = ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be'];
+        const igHosts = ['instagram.com', 'www.instagram.com', 'm.instagram.com', 'instagr.am', 'www.instagr.am'];
+        if ((!ytHosts.includes(host) && !igHosts.includes(host)) || u.username || u.password) return { state: 'invalid', canonical: '' };
         if (u.port && u.port !== '80' && u.port !== '443') return { state: 'invalid', canonical: '' };
+        if (igHosts.includes(host)) {
+          if (u.pathname.includes('..') || u.pathname.includes('\\')) return { state: 'invalid', canonical: '' };
+          const m = u.pathname.match(/^\/(?:([A-Za-z0-9._]{1,30})\/)?(reel|reels|p|tv)\/([A-Za-z0-9_-]{5,64})(?:\/embed\/?|\/?)$/);
+          if (!m) return { state: 'invalid', canonical: '' };
+          const reserved = ['share', 'accounts', 'explore', 'stories', 'direct', 'api', 'developer', 'legal', 'about', 'privacy', 'terms', 'reels', 'audio'];
+          if ((m[1] && reserved.includes(m[1].toLowerCase())) || reserved.includes(m[3].toLowerCase())) {
+            return { state: 'invalid', canonical: '' };
+          }
+          const canonKind = (m[2].toLowerCase() === 'reels' || m[2].toLowerCase() === 'reel') ? 'reel' : m[2].toLowerCase();
+          return { state: 'valid', canonical: 'https://www.instagram.com/' + canonKind + '/' + m[3] + '/' };
+        }
         let vid = '';
         if (host === 'youtu.be') vid = u.pathname.replace(/^\/+/, '').split('/')[0] || '';
         else if (u.pathname.startsWith('/watch')) vid = u.searchParams.get('v') || '';
@@ -1995,7 +2007,7 @@
       } else if (res.state === 'invalid') {
         f.classList.add('is-invalid');
         if (urlBadge) { urlBadge.classList.add('invalid'); urlBadge.textContent = '!'; }
-        if (showMsgOnInvalid) setHomeInlineMessage('Enter a valid YouTube or YouTube Music video link.');
+        if (showMsgOnInvalid) setHomeInlineMessage('Enter a valid YouTube or Instagram Reel link.');
       } else if (msg) {
         msg.textContent = '';
       }
@@ -2018,8 +2030,8 @@
         if (!navigator.clipboard || !navigator.clipboard.readText) throw new Error('no-clipboard');
         const clipText = (await navigator.clipboard.readText() || '').trim();
         if (!clipText) {
-          setHomeInlineMessage('Clipboard is empty. Copy a YouTube link or press Ctrl+V.');
-          if (window.showToast) window.showToast('Clipboard is empty. Copy a YouTube link or press Ctrl+V.', 'warning');
+          setHomeInlineMessage('Clipboard is empty. Copy a link or press Ctrl+V.');
+          if (window.showToast) window.showToast('Clipboard is empty. Copy a link or press Ctrl+V.', 'warning');
           if (url) url.focus();
           return;
         }
@@ -2028,7 +2040,7 @@
           url.focus();
           const checked = updateUrlPillState(true);
           if (checked.state === 'valid' && window.showToast) window.showToast('Link pasted! Ready to inspect.', 'fetching');
-          else if (checked.state === 'invalid' && window.showToast) window.showToast('Please paste a valid YouTube or YouTube Music link.', 'error');
+          else if (checked.state === 'invalid' && window.showToast) window.showToast('Please paste a valid YouTube or Instagram Reel link.', 'error');
         }
       } catch (e) {
         setHomeInlineMessage('Clipboard access is blocked. Press Ctrl+V inside the input to paste.');
@@ -2041,7 +2053,7 @@
       e.preventDefault();
       const checked = updateUrlPillState(true);
       if (checked.state !== 'valid') {
-        const errMsg = 'Enter a valid YouTube or YouTube Music link (e.g. youtube.com/watch?v=... or youtu.be/...).';
+        const errMsg = 'Enter a valid YouTube or Instagram Reel link (e.g. youtube.com/watch?v=... or instagram.com/reel/...).';
         setHomeInlineMessage(errMsg);
         if (window.showToast) window.showToast(errMsg, 'error');
         f.classList.remove('err'); void f.offsetWidth; f.classList.add('err');

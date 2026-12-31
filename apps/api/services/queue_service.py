@@ -15,6 +15,9 @@ from services.ytdlp_service import (
     map_ytdlp_error,
     validate_youtube_url,
     build_ytdlp_runtime_opts,
+    build_ytdlp_platform_opts,
+    make_smart_format_selector,
+    normalize_media_title,
 )
 from services.creative_fx_service import apply_post_processing_fx
 from services.process_registry import terminate_job_processes
@@ -225,8 +228,7 @@ class JobManager:
 
         outtmpl = os.path.join(record.job_dir, "%(title).100s.%(ext)s")
 
-        ydl_opts: Dict[str, Any] = {
-            **build_ytdlp_runtime_opts(),
+        ydl_opts: Dict[str, Any] = build_ytdlp_platform_opts(canonical_url, {
             "outtmpl": outtmpl,
             "noplaylist": True,
             "restrictfilenames": True,
@@ -234,12 +236,7 @@ class JobManager:
             "no_warnings": True,
             "socket_timeout": 20,
             "max_filesize": settings.MAX_FILE_SIZE_BYTES,
-        }
-
-        if settings.YOUTUBE_PROXY:
-            ydl_opts["proxy"] = settings.YOUTUBE_PROXY
-        if settings.YOUTUBE_COOKIES_FILE:
-            ydl_opts["cookiefile"] = settings.YOUTUBE_COOKIES_FILE
+        })
 
         def progress_hook(d: Dict[str, Any]):
             if record.cancelled:
@@ -343,7 +340,7 @@ class JobManager:
         if req.mode == "video":
             h = req.height or 1080
             container = req.container or "mp4"
-            ydl_opts["format"] = f"bv*[height<={h}]+ba/b[height<={h}]"
+            ydl_opts["format"] = make_smart_format_selector(h, mode="video", container=container)
             ydl_opts["merge_output_format"] = container
             if req.embedMetadata:
                 postprocessors.append({"key": "FFmpegMetadata"})
@@ -357,7 +354,7 @@ class JobManager:
         elif req.mode == "video_only":
             h = req.height or 1080
             container = req.container or "mp4"
-            ydl_opts["format"] = f"bv*[height<={h}]"
+            ydl_opts["format"] = make_smart_format_selector(h, mode="video_only", container=container)
             ydl_opts["merge_output_format"] = container
             if want_thumb:
                 ydl_opts["writethumbnail"] = True
@@ -457,8 +454,20 @@ class JobManager:
 
             if True:
 
+                # Guarantee muted output in video_only mode even if source only offered progressive muxed MP4
+                if req.mode == "video_only" and shutil.which("ffmpeg"):
+                    muted_tmp = os.path.join(record.job_dir, f"muted_{chosen_file}")
+                    strip_proc = subprocess.run(
+                        ["ffmpeg", "-y", "-i", file_path, "-c:v", "copy", "-an", muted_tmp],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120
+                    )
+                    if strip_proc.returncode == 0 and os.path.exists(muted_tmp) and os.path.getsize(muted_tmp) > 512:
+                        os.remove(file_path)
+                        os.rename(muted_tmp, file_path)
+
                 ext = chosen_file.split(".")[-1]
-                custom_name = sanitize_filename(req.filename) if req.filename else sanitize_filename(info.get("title", "clipglass"))
+                fallback_title = normalize_media_title(info, canonical_url)
+                custom_name = sanitize_filename(req.filename) if req.filename else sanitize_filename(fallback_title or "clipglass")
                 final_name = f"{custom_name}.{ext}"
 
                 sub_candidates = [f for f in all_files if f.lower().endswith(sub_exts)]

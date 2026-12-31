@@ -106,6 +106,10 @@ def test_playwright_desktop_workflows(live_server_url):
             assert "is-invalid" in (page.get_attribute("#f", "class") or "")
             page.fill("#url", "youtu.be/dQw4w9WgXcQ")
             assert "is-valid" in (page.get_attribute("#f", "class") or "")
+            page.fill("#url", "https://www.instagram.com/accounts/login/")
+            assert "is-invalid" in (page.get_attribute("#f", "class") or "")
+            page.fill("#url", "https://www.instagram.com/reel/Chunk8-jurw/?igsh=abc")
+            assert "is-valid" in (page.get_attribute("#f", "class") or "")
             assert page.evaluate("() => { const c = document.getElementById('eq'); return c && c.width >= 240; }")
             assert csp_errors == [], f"CSP blocked scripts on /: {csp_errors}"
 

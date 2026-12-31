@@ -493,9 +493,6 @@ async def download_job_file(job_id: str, request: Request):
     media_type = content_types.get(ext, "application/octet-stream")
 
     inline = request.query_params.get("inline") == "1" or request.query_params.get("stream") == "1"
-    disposition_type = "inline" if inline else "attachment"
-    encoded_fn = urllib.parse.quote(clean_fn)
-    content_disp = f'{disposition_type}; filename="{clean_fn}"; filename*=UTF-8\'\'{encoded_fn}'
 
     return build_media_download_response(
         file_path=record.file_path,
@@ -503,7 +500,6 @@ async def download_job_file(job_id: str, request: Request):
         media_type=media_type,
         range_header=request.headers.get("range"),
         inline=inline,
-        content_disposition=content_disp,
         extra_headers={
             "Cache-Control": "no-store, no-cache, must-revalidate",
             "Pragma": "no-cache",

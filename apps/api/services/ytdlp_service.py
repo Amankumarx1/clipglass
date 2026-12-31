@@ -41,13 +41,276 @@ def build_ytdlp_runtime_opts() -> Dict[str, Any]:
         opts["js_runtimes"] = runtimes
     return opts
 
-ALLOWED_HOSTS = {
+YOUTUBE_HOSTS = {
     "youtube.com",
     "www.youtube.com",
     "m.youtube.com",
     "music.youtube.com",
     "youtu.be"
 }
+INSTAGRAM_HOSTS = {
+    "instagram.com",
+    "www.instagram.com",
+    "m.instagram.com",
+    "instagr.am",
+    "www.instagr.am",
+}
+ALLOWED_HOSTS = YOUTUBE_HOSTS | INSTAGRAM_HOSTS
+ALLOWED_THUMBNAIL_CDN_SUFFIXES = (
+    ".cdninstagram.com",
+    ".fbcdn.net",
+    "cdninstagram.com",
+    "fbcdn.net",
+    ".ytimg.com",
+    ".ggpht.com",
+    ".googleusercontent.com",
+)
+INSTAGRAM_RESERVED_SEGMENTS = {
+    "share", "accounts", "explore", "stories", "direct", "api",
+    "developer", "legal", "about", "privacy", "terms", "reels", "audio",
+}
+INSTAGRAM_PATH_RE = re.compile(
+    r'^/(?:([A-Za-z0-9._]{1,30})/)?(reel|reels|p|tv)/([A-Za-z0-9_-]{5,64})(?:/embed/?|/?)$'
+)
+
+
+def is_instagram_url(url: str) -> bool:
+    if not url:
+        return False
+    try:
+        parsed = urllib.parse.urlparse(url.strip())
+        return (parsed.hostname or "").lower() in INSTAGRAM_HOSTS
+    except Exception:
+        return False
+
+
+def normalize_media_title(info: Dict[str, Any], canonical_url: str = "") -> str:
+    raw_title = (info.get("title") or "").strip()
+    is_ig = is_instagram_url(canonical_url) or "instagram" in (info.get("extractor_key") or "").lower()
+    if is_ig and (not raw_title or raw_title.lower().startswith("video by ")):
+        desc = (info.get("description") or "").strip()
+        if desc:
+            for line in desc.splitlines():
+                clean_line = re.sub(r'\s+', ' ', line).strip()
+                if clean_line and not clean_line.startswith("#"):
+                    return clean_line[:85]
+            first = re.sub(r'\s+', ' ', desc).strip()
+            if first:
+                return first[:85]
+    return raw_title or ("Instagram Reel" if is_ig else "Untitled Video")
+
+
+def normalize_eff_height(width: Optional[int], height: Optional[int]) -> Optional[int]:
+    if width and height and height > width:
+        return min(width, height)
+    return height or width
+
+
+def format_headers_for_ffmpeg(headers: Optional[Dict[str, Any]]) -> str:
+    if not headers or not isinstance(headers, dict):
+        return ""
+    lines = []
+    for k, v in headers.items():
+        ks = str(k).replace("\r", "").replace("\n", "").strip()
+        vs = str(v).replace("\r", "").replace("\n", "").strip()
+        if ks and vs:
+            lines.append(f"{ks}: {vs}")
+    return ("\r\n".join(lines) + "\r\n") if lines else ""
+
+
+def probe_stream_media_info(stream_url: str, headers: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Use ffprobe to inspect duration and dimensions when extractors (e.g. Instagram) omit them."""
+    import json
+    import shutil
+    import subprocess
+
+    result: Dict[str, Any] = {"duration": 0, "width": None, "height": None, "vcodec": None, "acodec": None}
+    if not stream_url or not stream_url.startswith(("http://", "https://")) or not shutil.which("ffprobe"):
+        return result
+    cmd = ["ffprobe", "-v", "error"]
+    h_str = format_headers_for_ffmpeg(headers)
+    if h_str:
+        cmd.extend(["-headers", h_str])
+    cmd.extend([
+        "-show_entries", "stream=codec_type,codec_name,width,height:format=duration",
+        "-of", "json",
+        stream_url,
+    ])
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=8)
+        if proc.returncode != 0 or not proc.stdout.strip():
+            return result
+        data = json.loads(proc.stdout)
+        fmt = data.get("format") or {}
+        if fmt.get("duration"):
+            try:
+                dur_f = float(fmt["duration"])
+                if dur_f > 0.1:
+                    result["duration"] = max(1, int(round(dur_f)))
+            except Exception:
+                pass
+        for s in data.get("streams") or []:
+            ctype = s.get("codec_type")
+            if ctype == "video" and not result["vcodec"]:
+                result["vcodec"] = s.get("codec_name")
+                result["width"] = s.get("width")
+                result["height"] = s.get("height")
+            elif ctype == "audio" and not result["acodec"]:
+                result["acodec"] = s.get("codec_name")
+    except Exception:
+        pass
+    return result
+
+
+def probe_stream_duration(stream_url: str, headers: Optional[Dict[str, Any]] = None) -> int:
+    return int(probe_stream_media_info(stream_url, headers=headers).get("duration") or 0)
+
+
+def build_ytdlp_platform_opts(url: str, base_opts: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    opts: Dict[str, Any] = {
+        **build_ytdlp_runtime_opts(),
+        **(base_opts or {}),
+    }
+    if is_instagram_url(url):
+        ig_proxy = getattr(settings, "INSTAGRAM_PROXY", "") or settings.YOUTUBE_PROXY
+        ig_cookies = getattr(settings, "INSTAGRAM_COOKIES_FILE", "") or settings.YOUTUBE_COOKIES_FILE
+        if ig_proxy:
+            opts["proxy"] = ig_proxy
+        if ig_cookies and os.path.exists(ig_cookies):
+            opts["cookiefile"] = ig_cookies
+        opts.setdefault("http_headers", {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            "Accept-Language": "en-US,en;q=0.9",
+        })
+    else:
+        if settings.YOUTUBE_PROXY:
+            opts["proxy"] = settings.YOUTUBE_PROXY
+        if settings.YOUTUBE_COOKIES_FILE:
+            opts["cookiefile"] = settings.YOUTUBE_COOKIES_FILE
+    return opts
+
+
+def is_allowed_thumbnail_cdn_url(thumb_url: str) -> bool:
+    if not thumb_url or len(thumb_url) > 4096:
+        return False
+    try:
+        parsed = urllib.parse.urlparse(thumb_url.strip())
+    except Exception:
+        return False
+    if parsed.scheme != "https" or "@" in parsed.netloc or parsed.username or parsed.password:
+        return False
+    if parsed.port and parsed.port != 443:
+        return False
+    hostname = (parsed.hostname or "").lower()
+    if not hostname:
+        return False
+    if not any(hostname == sfx.lstrip(".") or hostname.endswith(sfx) for sfx in ALLOWED_THUMBNAIL_CDN_SUFFIXES):
+        return False
+    try:
+        addr_info = socket.getaddrinfo(hostname, None)
+        for _, _, _, _, sockaddr in addr_info:
+            if is_private_or_restricted_ip(sockaddr[0]):
+                return False
+    except Exception:
+        return False
+    return True
+
+
+def proxy_thumbnail_if_needed(thumb_url: str) -> str:
+    if not thumb_url:
+        return ""
+    try:
+        host = (urllib.parse.urlparse(thumb_url.strip()).hostname or "").lower()
+        if host.endswith("cdninstagram.com") or host.endswith("fbcdn.net"):
+            return f"/api/v1/thumbnail-proxy?url={urllib.parse.quote(thumb_url, safe='')}"
+    except Exception:
+        pass
+    return thumb_url
+
+
+def make_smart_format_selector(target_h: int, mode: str = "video", container: str = "mp4"):
+    """
+    Returns a yt-dlp callable format selector that handles both landscape 16:9 YouTube DASH
+    and portrait 9:16 Reels / progressive muxed MP4 streams accurately.
+    """
+    tol = max(45, int(target_h * 0.10))
+    effective_cap = target_h + tol
+
+    def _eff_res(f: Dict[str, Any]) -> int:
+        w = f.get("width") or 0
+        h = f.get("height") or 0
+        if not w and not h:
+            return 0
+        return min(w, h) if (w and h and h > w) else (h or w)
+
+    def _select_formats(ctx: Dict[str, Any]):
+        formats = ctx.get("formats") or []
+        v_only = [
+            f for f in formats
+            if f.get("url") and f.get("vcodec") and f.get("vcodec") != "none"
+            and (not f.get("acodec") or f.get("acodec") == "none")
+            and _eff_res(f) > 0
+        ]
+        a_only = [
+            f for f in formats
+            if f.get("url") and f.get("acodec") and f.get("acodec") != "none"
+            and (not f.get("vcodec") or f.get("vcodec") == "none")
+        ]
+        muxed = [
+            f for f in formats
+            if f.get("url") and f not in v_only and f not in a_only
+            and f.get("ext") in ("mp4", "webm", "mov", "mkv")
+            and f.get("vcodec") != "none"
+        ]
+
+        # Order audio-only preference by requested container
+        def _audio_key(f: Dict[str, Any]):
+            ext_pref = 1 if (
+                (container == "webm" and f.get("ext") == "webm")
+                or (container != "webm" and f.get("ext") in ("m4a", "mp4"))
+            ) else 0
+            return (ext_pref, float(f.get("abr") or f.get("tbr") or 0))
+
+        best_a = max(a_only, key=_audio_key, default=None)
+
+        def _video_key(f: Dict[str, Any]):
+            ext_pref = 1 if f.get("ext") == container else 0
+            return (_eff_res(f), ext_pref, float(f.get("tbr") or f.get("vbr") or 0))
+
+        fitting_v = [f for f in v_only if _eff_res(f) <= effective_cap]
+        if not fitting_v and v_only:
+            fitting_v = [min(v_only, key=_eff_res)]
+
+        if fitting_v:
+            best_v = max(fitting_v, key=_video_key)
+            if mode == "video_only":
+                yield {
+                    "requested_formats": [best_v],
+                    "format_id": str(best_v.get("format_id")),
+                    "ext": best_v.get("ext") or container,
+                }
+                return
+            if best_a:
+                yield {
+                    "requested_formats": [best_v, best_a],
+                    "format_id": f"{best_v.get('format_id')}+{best_a.get('format_id')}",
+                    "ext": container if (best_v.get("ext") == container and best_a.get("ext") in (container, "m4a")) else (best_v.get("ext") or "mp4"),
+                    "protocol": f"{best_v.get('protocol', 'https')}+{best_a.get('protocol', 'https')}",
+                }
+                return
+
+        if muxed:
+            fitting_m = [f for f in muxed if _eff_res(f) <= effective_cap or _eff_res(f) == 0]
+            pool_m = fitting_m or muxed
+            best_m = max(pool_m, key=lambda f: (_eff_res(f), 1 if f.get("ext") == container else 0, float(f.get("tbr") or 0)))
+            yield best_m
+            return
+
+        if fitting_v:
+            best_v = max(fitting_v, key=_video_key)
+            yield best_v
+
+    return _select_formats
 
 def is_private_or_restricted_ip(ip_str: str) -> bool:
     """Check if an IP address belongs to loopback, private, link-local, multicast, or cloud metadata."""
@@ -81,9 +344,9 @@ class SubtitleQuietLogger:
 
 FRIENDLY_ERRORS: Dict[str, Dict[str, str]] = {
     "invalid-url": {
-        "title": "Invalid YouTube URL",
-        "explanation": "The link provided is not a supported YouTube or YouTube Music URL.",
-        "suggestedAction": "Check the link format and paste a standard YouTube video, Shorts, or Music link."
+        "title": "Invalid Media URL",
+        "explanation": "The link provided is not a supported YouTube or Instagram Reel URL.",
+        "suggestedAction": "Check the link format and paste a standard YouTube, Shorts, Music, or Instagram Reel link."
     },
     "private": {
         "title": "Private Video",
@@ -213,6 +476,19 @@ def validate_youtube_url(url: str) -> Tuple[bool, Optional[str], Optional[Friend
     video_id = None
     path = parsed.path
 
+    if hostname in INSTAGRAM_HOSTS:
+        match = INSTAGRAM_PATH_RE.match(path or "")
+        if not match or ".." in (path or "") or "\\" in (path or ""):
+            return False, None, FriendlyError(code="invalid-url", **FRIENDLY_ERRORS["invalid-url"])
+        username_seg, kind, shortcode = match.group(1), match.group(2).lower(), match.group(3)
+        if username_seg and username_seg.lower() in INSTAGRAM_RESERVED_SEGMENTS:
+            return False, None, FriendlyError(code="invalid-url", **FRIENDLY_ERRORS["invalid-url"])
+        if shortcode.lower() in INSTAGRAM_RESERVED_SEGMENTS:
+            return False, None, FriendlyError(code="invalid-url", **FRIENDLY_ERRORS["invalid-url"])
+        canon_kind = "reel" if kind in ("reel", "reels") else kind
+        canonical_url = f"https://www.instagram.com/{canon_kind}/{shortcode}/"
+        return True, canonical_url, None
+
     if "youtu.be" in hostname:
         video_id = path.lstrip("/").split("/")[0] if path else None
     elif "/watch" in path:
@@ -238,6 +514,9 @@ def validate_youtube_url(url: str) -> Tuple[bool, Optional[str], Optional[Friend
     # ALWAYS construct strict canonical URL - NEVER pass arbitrary raw strings to yt-dlp
     canonical_url = f"https://www.youtube.com/watch?v={video_id}"
     return True, canonical_url, None
+
+
+validate_media_url = validate_youtube_url
 
 
 ALLOWED_BLOB_SUFFIXES = (".blob.vercel-storage.com",)
@@ -280,7 +559,7 @@ def validate_blob_media_url(url: str) -> Tuple[bool, Optional[str], Optional[Fri
 
 def map_ytdlp_error(error_str: str) -> FriendlyError:
     lower = error_str.lower()
-    if "private video" in lower or "this video is private" in lower:
+    if "private video" in lower or "this video is private" in lower or "private account" in lower:
         return FriendlyError(code="private", **FRIENDLY_ERRORS["private"])
     if "members-only" in lower or "join this channel" in lower:
         return FriendlyError(code="members-only", **FRIENDLY_ERRORS["members-only"])
@@ -296,7 +575,22 @@ def map_ytdlp_error(error_str: str) -> FriendlyError:
         return FriendlyError(code="too-long", **FRIENDLY_ERRORS["too-long"])
     if "http error 429" in lower or "rate-limit" in lower or "too many requests" in lower:
         return FriendlyError(code="rate-limited", **FRIENDLY_ERRORS["rate-limited"])
-    if "not a bot" in lower or "sign in to confirm" in lower:
+    if (
+        "not a bot" in lower
+        or "sign in to confirm" in lower
+        or "empty media response" in lower
+        or "login page" in lower
+        or "logged-in" in lower
+        or "checkpoint_required" in lower
+        or "challenge_required" in lower
+    ):
+        if "instagram" in lower or "empty media response" in lower or "logged-in" in lower or "login page" in lower:
+            return FriendlyError(
+                code="bot-blocked",
+                title="Instagram Access Restricted",
+                explanation="This Instagram Reel or post is either private, requires login, or Instagram temporarily rate-limited anonymous server requests.",
+                suggestedAction="Try another public Instagram Reel/Post link, or configure INSTAGRAM_COOKIES_FILE on the server.",
+            )
         return FriendlyError(code="bot-blocked", **FRIENDLY_ERRORS["bot-blocked"])
 
     return FriendlyError(code="upstream-changed", **FRIENDLY_ERRORS["upstream-changed"])
@@ -307,17 +601,13 @@ def inspect_video(url: str) -> Tuple[Optional[InspectResponse], Optional[Friendl
         return None, err
 
     ydl_opts: Dict[str, Any] = {
-        **build_ytdlp_runtime_opts(),
+        **build_ytdlp_platform_opts(canonical_url),
         "noplaylist": True,
         "quiet": True,
         "no_warnings": True,
         "skip_download": True,
         "socket_timeout": 20,
     }
-    if settings.YOUTUBE_PROXY:
-        ydl_opts["proxy"] = settings.YOUTUBE_PROXY
-    if settings.YOUTUBE_COOKIES_FILE:
-        ydl_opts["cookiefile"] = settings.YOUTUBE_COOKIES_FILE
 
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
@@ -325,11 +615,14 @@ def inspect_video(url: str) -> Tuple[Optional[InspectResponse], Optional[Friendl
             if not info:
                 return None, FriendlyError(code="removed", **FRIENDLY_ERRORS["removed"])
 
+            is_ig = is_instagram_url(canonical_url)
             is_live = bool(info.get("is_live") or info.get("live_status") == "is_live" or "/live/" in canonical_url)
             duration = int(info.get("duration") or 0)
+            formats = info.get("formats", []) or []
+
             if duration <= 0 and is_live:
                 # Attempt to extract DVR window duration from formats manifest
-                for f in info.get("formats", []):
+                for f in formats:
                     m_url = f.get("manifest_url") or f.get("url") or ""
                     m_dur = re.search(r'(?:playlist|manifest)_duration/(\d+)', m_url)
                     if m_dur:
@@ -341,34 +634,60 @@ def inspect_video(url: str) -> Tuple[Optional[InspectResponse], Optional[Friendl
                 if duration <= 0:
                     duration = 900  # Default 15-min DVR buffer
 
+            probed_meta: Optional[Dict[str, Any]] = None
+            if is_ig and not is_live and duration <= 0 and formats:
+                probe_cand = next(
+                    (f for f in reversed(formats) if f.get("url", "").startswith(("http://", "https://"))),
+                    None,
+                )
+                if probe_cand:
+                    probed_meta = probe_stream_media_info(
+                        probe_cand["url"],
+                        headers=probe_cand.get("http_headers") or info.get("http_headers"),
+                    )
+                    if probed_meta.get("duration", 0) > 0:
+                        duration = int(probed_meta["duration"])
+
             # Allow inspecting videos up to 86,400s (24 hours) for metadata inspection and 240m multi-part clipping
             MAX_INSPECT_DURATION = 86400
             if duration and duration > MAX_INSPECT_DURATION:
                 return None, FriendlyError(code="too-long", **FRIENDLY_ERRORS["too-long"])
 
-            title = info.get("title", "Untitled Video")
-            channel = info.get("channel") or info.get("uploader") or "Unknown Channel"
-            thumbnail = info.get("thumbnail") or ""
+            title = normalize_media_title(info, canonical_url)
+            channel = info.get("channel") or info.get("uploader") or ("@instagram" if is_ig else "Unknown Channel")
+            raw_thumb = info.get("thumbnail") or ""
+            thumbnail = proxy_thumbnail_if_needed(raw_thumb) if is_ig else raw_thumb
             video_id = info.get("id", "")
 
-            formats = info.get("formats", [])
             height_map: Dict[int, Dict[str, Any]] = {}
             audio_map: Dict[int, Dict[str, Any]] = {}
             best_audio_size = 0
 
             for f in formats:
-                h = f.get("height")
+                w = f.get("width")
+                h_raw = f.get("height")
+                h = normalize_eff_height(w, h_raw)
                 fps = f.get("fps") or 30
                 vcodec = f.get("vcodec")
                 acodec = f.get("acodec")
                 filesize = f.get("filesize") or f.get("filesize_approx")
+                is_unknown_mp4_prog = (
+                    is_ig
+                    and f.get("ext") == "mp4"
+                    and vcodec is None
+                    and acodec == "none"
+                    and probed_meta is not None
+                    and probed_meta.get("vcodec")
+                )
 
-                if h and vcodec and vcodec != "none":
-                    if h not in height_map or (filesize and not height_map[h].get("filesize")):
-                        height_map[h] = {
-                            "height": h,
+                if (h and vcodec and vcodec != "none") or is_unknown_mp4_prog:
+                    eff_h = h or normalize_eff_height(probed_meta.get("width") if probed_meta else None, probed_meta.get("height") if probed_meta else None) or 720
+                    eff_vcodec = (vcodec.split(".")[0] if vcodec else (probed_meta.get("vcodec") if probed_meta else "h264"))
+                    if eff_h not in height_map or (filesize and not height_map[eff_h].get("filesize")):
+                        height_map[eff_h] = {
+                            "height": eff_h,
                             "fps": fps,
-                            "vcodec": vcodec.split(".")[0] if vcodec else None,
+                            "vcodec": eff_vcodec,
                             "filesize": filesize
                         }
 
@@ -376,15 +695,18 @@ def inspect_video(url: str) -> Tuple[Optional[InspectResponse], Optional[Friendl
                     if filesize and filesize > best_audio_size:
                         best_audio_size = filesize
 
-                abr = f.get("abr")
+                abr = f.get("abr") or (f.get("tbr") if (not vcodec or vcodec == "none") else None)
                 if abr and acodec and acodec != "none":
-                    rounded_abr = int(round(abr / 10.0) * 10)
+                    rounded_abr = int(round(float(abr) / 10.0) * 10)
                     if rounded_abr not in audio_map:
                         audio_map[rounded_abr] = {
                             "bitrate": rounded_abr,
                             "acodec": acodec.split(".")[0] if acodec else None,
                             "ext": f.get("ext", "m4a")
                         }
+
+            if not audio_map and is_ig:
+                audio_map[128] = {"bitrate": 128, "acodec": "aac", "ext": "m4a"}
 
             if not best_audio_size and duration:
                 best_audio_size = int((160 * 1000 * duration) / 8)
@@ -397,7 +719,7 @@ def inspect_video(url: str) -> Tuple[Optional[InspectResponse], Optional[Friendl
                 if std_h in found_heights and std_h not in used_found:
                     matched_h = std_h
                 else:
-                    candidates = [fh for fh in found_heights if fh not in used_found and abs(fh - std_h) <= max(35, int(std_h * 0.08))]
+                    candidates = [fh for fh in found_heights if fh not in used_found and abs(fh - std_h) <= max(45, int(std_h * 0.12))]
                     if candidates:
                         matched_h = min(candidates, key=lambda x: abs(x - std_h))
                 if matched_h is not None:
@@ -546,10 +868,18 @@ def extract_subtitles_text(url: str, lang: str = "en", fmt: str = "srt") -> Tupl
             "ignoreerrors": True,
             "logger": SubtitleQuietLogger(),
         }
-        if settings.YOUTUBE_PROXY:
-            ydl_opts["proxy"] = settings.YOUTUBE_PROXY
-        if settings.YOUTUBE_COOKIES_FILE:
-            ydl_opts["cookiefile"] = settings.YOUTUBE_COOKIES_FILE
+        if is_instagram_url(canonical_url):
+            ig_proxy = getattr(settings, "INSTAGRAM_PROXY", "") or settings.YOUTUBE_PROXY
+            ig_cookies = getattr(settings, "INSTAGRAM_COOKIES_FILE", "") or settings.YOUTUBE_COOKIES_FILE
+            if ig_proxy:
+                ydl_opts["proxy"] = ig_proxy
+            if ig_cookies and os.path.exists(ig_cookies):
+                ydl_opts["cookiefile"] = ig_cookies
+        else:
+            if settings.YOUTUBE_PROXY:
+                ydl_opts["proxy"] = settings.YOUTUBE_PROXY
+            if settings.YOUTUBE_COOKIES_FILE:
+                ydl_opts["cookiefile"] = settings.YOUTUBE_COOKIES_FILE
 
         try:
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:

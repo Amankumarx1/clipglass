@@ -246,13 +246,15 @@ async def score_with_llm(
                         r_end = float(item.get("end", r_start + target_duration_min))
 
                         # Snap boundaries
+                        eff_min = min(float(target_duration_min), max(3.0, float(video_duration))) if video_duration else float(target_duration_min)
+                        eff_max = max(eff_min, min(float(target_duration_max), float(video_duration or target_duration_max)))
                         s_start, s_end = snap_to_sentence_boundaries(
                             raw_start=r_start,
                             raw_end=r_end,
                             sentences=sentences,
                             words=words,
-                            min_duration=float(target_duration_min),
-                            max_duration=float(target_duration_max),
+                            min_duration=eff_min,
+                            max_duration=eff_max,
                             video_duration=float(video_duration)
                         )
 

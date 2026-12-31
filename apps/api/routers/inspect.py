@@ -11,7 +11,17 @@ from schemas.inspect import InspectRequest, InspectResponse, FriendlyError
 import re
 import urllib.parse
 import yt_dlp
-from services.ytdlp_service import inspect_video, extract_subtitles_text, sanitize_filename, validate_youtube_url
+import httpx
+from services.ytdlp_service import (
+    inspect_video,
+    extract_subtitles_text,
+    sanitize_filename,
+    validate_youtube_url,
+    build_ytdlp_platform_opts,
+    format_headers_for_ffmpeg,
+    is_allowed_thumbnail_cdn_url,
+    is_instagram_url,
+)
 from services.security_service import get_real_client_ip
 from services.redis_store import check_sliding_rate_limit
 from app.config import settings
@@ -159,8 +169,8 @@ async def download_subtitles_endpoint(request: Request, url: str, lang: str = "e
     clean_fn = sanitize_filename(filename or "subtitles.srt")
     if not clean_fn.endswith(f".{safe_format}"):
         clean_fn = f"{clean_fn}.{safe_format}"
-    encoded_fn = urllib.parse.quote(clean_fn)
-    content_disp = f'attachment; filename="{clean_fn}"; filename*=UTF-8\'\'{encoded_fn}'
+    from services.file_stream import build_content_disposition
+    _, content_disp = build_content_disposition(clean_fn, inline=False)
 
     return Response(
         content=content,
@@ -221,24 +231,23 @@ async def audio_stream_endpoint(request: Request, url: str):
         pass
 
     # 2. Extract direct audio format using yt-dlp (off event loop)
-    ydl_opts = {
+    ydl_opts = build_ytdlp_platform_opts(canonical_url, {
         "noplaylist": True,
         "quiet": True,
         "no_warnings": True,
         "skip_download": True,
         "socket_timeout": 15,
-    }
-    if settings.YOUTUBE_PROXY:
-        ydl_opts["proxy"] = settings.YOUTUBE_PROXY
-    if settings.YOUTUBE_COOKIES_FILE:
-        ydl_opts["cookiefile"] = settings.YOUTUBE_COOKIES_FILE
+    })
 
     try:
         info = await asyncio.to_thread(_extract_audio_stream_info, canonical_url, ydl_opts)
         if not info:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Video stream not found")
 
-        formats = [f for f in info.get("formats", []) if f.get("vcodec") == "none" and f.get("url")]
+        formats = [f for f in info.get("formats", []) if f.get("vcodec") == "none" and f.get("acodec") not in (None, "none") and f.get("url")]
+        if not formats:
+            # Fallback to progressive muxed MP4 streams (common for Instagram Reels)
+            formats = [f for f in info.get("formats", []) if f.get("url") and f.get("ext") in ("mp4", "m4a", "webm")]
         if not formats:
             formats = [f for f in info.get("formats", []) if f.get("url")]
 
@@ -248,9 +257,10 @@ async def audio_stream_endpoint(request: Request, url: str):
         audio_source_url = formats[-1]["url"]
 
         # Stream transcoded MP3 via FFmpeg with required headers to prevent 403
-        http_hdrs = info.get("http_headers") or {}
-        ua = http_hdrs.get("User-Agent") or "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
-        header_str = f"User-Agent: {ua}\r\n"
+        http_hdrs = formats[-1].get("http_headers") or info.get("http_headers") or {}
+        if "User-Agent" not in http_hdrs:
+            http_hdrs = {**http_hdrs, "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
+        header_str = format_headers_for_ffmpeg(http_hdrs)
 
         cmd = [
             "ffmpeg", "-y",
@@ -308,10 +318,61 @@ async def audio_stream_endpoint(request: Request, url: str):
     except Exception as e:
         err_msg = str(e)
         if "unavailable" in err_msg.lower():
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="This video is unavailable on YouTube.")
-        if "sign in" in err_msg.lower() or "bot" in err_msg.lower():
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="YouTube requires sign-in or verification for this video.")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="This video is unavailable from its source platform.")
+        if "sign in" in err_msg.lower() or "bot" in err_msg.lower() or "logged-in" in err_msg.lower():
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Source platform requires sign-in or verification for this video.")
         logger.warning("audio stream preview failed type=%s", type(e).__name__)
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Audio streaming preview failed. Please try another track.")
+
+
+@router.get("/thumbnail-proxy")
+async def thumbnail_proxy_endpoint(request: Request, url: str):
+    """
+    SSRF-hardened thumbnail image proxy strictly allowlisted to YouTube & Instagram CDN hosts.
+    Avoids Cross-Origin-Resource-Policy blocks on Instagram CDN thumbnails.
+    """
+    if not is_allowed_thumbnail_cdn_url(url):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Thumbnail URL host is not allowlisted.")
+
+    target_url = url.strip()
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=10.0, follow_redirects=False) as client:
+            resp = await client.get(target_url, headers=headers)
+            hops = 0
+            while resp.is_redirect and hops < 2:
+                loc = resp.headers.get("location")
+                if not loc or not is_allowed_thumbnail_cdn_url(loc):
+                    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Disallowed thumbnail redirect.")
+                resp = await client.get(loc, headers=headers)
+                hops += 1
+
+        if resp.status_code != 200:
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Upstream thumbnail unavailable.")
+
+        ctype = (resp.headers.get("content-type") or "image/jpeg").split(";")[0].strip().lower()
+        allowed_image_types = {"image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif", "image/avif"}
+        if ctype not in allowed_image_types:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unsupported upstream image type.")
+        if len(resp.content) > 5 * 1024 * 1024:
+            raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail="Thumbnail too large.")
+
+        return Response(
+            content=resp.content,
+            media_type=ctype,
+            headers={
+                "Cache-Control": "public, max-age=1800",
+                "Cross-Origin-Resource-Policy": "same-origin",
+                "Content-Security-Policy": "default-src 'none'; img-src 'self'",
+            },
+        )
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Failed to fetch thumbnail.")
 
 

@@ -100,17 +100,17 @@ def download_clip_section(
     end: float
 ) -> Optional[str]:
     """
-    Downloads ONLY the requested 30-60 second section directly from YouTube on-demand,
+    Downloads ONLY the requested 30-60 second section directly from source on-demand,
     bypassing full video download and saving 98%+ bandwidth and memory.
     """
     import yt_dlp
     from yt_dlp.utils import download_range_func
-    from app.config import settings
+    from services.ytdlp_service import build_ytdlp_platform_opts
 
     outtmpl = os.path.join(job_dir, f"raw_section_{clip_id}.%(ext)s")
-    base_opts: Dict[str, Any] = {
+    base_opts: Dict[str, Any] = build_ytdlp_platform_opts(url, {
         "outtmpl": outtmpl,
-        "format": "bv*[height<=1080]+ba/b[height<=1080]/best",
+        "format": "bv*[aspect_ratio>=1][height<=1080]+ba/bv*[aspect_ratio<1][width<=1080]+ba/bv*[height<=1080]+ba/b/best",
         "merge_output_format": "mp4",
         "download_ranges": download_range_func(None, [(start, end)]),
         "force_keyframes_at_cuts": True,
@@ -118,11 +118,7 @@ def download_clip_section(
         "no_warnings": True,
         "socket_timeout": 30,
         "noplaylist": True,
-    }
-    if settings.YOUTUBE_PROXY:
-        base_opts["proxy"] = settings.YOUTUBE_PROXY
-    if settings.YOUTUBE_COOKIES_FILE:
-        base_opts["cookiefile"] = settings.YOUTUBE_COOKIES_FILE
+    })
 
     try:
         with yt_dlp.YoutubeDL(base_opts) as ydl:
@@ -256,17 +252,22 @@ def render_clip_segment(
     with open(meta_path, "w", encoding="utf-8") as f:
         json.dump(metadata_content, f, indent=2)
 
-    # 3. Assemble FFmpeg filter graph (Probe source dimensions to handle any resolution cleanly)
+    # 3. Assemble FFmpeg filter graph (Probe source dimensions + audio presence cleanly)
     real_w, real_h = width, height
+    has_audio_stream = True
     try:
         probe = subprocess.run(
-            ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=s=x:p=0", actual_source],
+            ["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,width,height", "-of", "json", actual_source],
             capture_output=True, text=True, timeout=5
         )
         if probe.stdout.strip():
-            parts = probe.stdout.strip().split('x')
-            if len(parts) == 2:
-                real_w, real_h = int(parts[0]), int(parts[1])
+            pdata = json.loads(probe.stdout)
+            v_streams = [s for s in (pdata.get("streams") or []) if s.get("codec_type") == "video"]
+            a_streams = [s for s in (pdata.get("streams") or []) if s.get("codec_type") == "audio"]
+            if v_streams and v_streams[0].get("width") and v_streams[0].get("height"):
+                real_w, real_h = int(v_streams[0]["width"]), int(v_streams[0]["height"])
+            if pdata.get("streams") is not None:
+                has_audio_stream = len(a_streams) > 0
     except Exception:
         pass
 
@@ -285,7 +286,8 @@ def render_clip_segment(
     # Pass relative ass path to avoid Windows backslash / colon escaping issues in FFmpeg
     rel_ass = ass_filename.replace('\\', '/')
 
-    audio_filter_args = ["-af", "loudnorm=I=-14:LRA=11:TP=-1.5"] if getattr(clip, 'audioPolish', True) else []
+    audio_filter_args = ["-af", "loudnorm=I=-14:LRA=11:TP=-1.5"] if (has_audio_stream and getattr(clip, 'audioPolish', True)) else []
+    audio_codec_args = ["-c:a", "aac", "-b:a", "192k"] if has_audio_stream else ["-an"]
 
     # Optional subtle kinetic punch-in zoom crop when kineticPunch / smartZoom is toggled on in Editor
     punch_filter = ""
@@ -301,10 +303,11 @@ def render_clip_segment(
             "-ss", input_start, "-t", str(dur),
             "-i", input_file,
             "-filter_complex", filter_complex,
-            "-map", "[final_v]", "-map", "0:a?",
+            "-map", "[final_v]",
+            *(["-map", "0:a?"] if has_audio_stream else []),
             *audio_filter_args,
             "-c:v", encoder,
-            "-c:a", "aac", "-b:a", "192k",
+            *audio_codec_args,
             out_filename
         ]
     else:
@@ -317,7 +320,7 @@ def render_clip_segment(
             "-vf", vf_chain,
             *audio_filter_args,
             "-c:v", encoder,
-            "-c:a", "aac", "-b:a", "192k",
+            *audio_codec_args,
             out_filename
         ]
 

@@ -8,6 +8,10 @@ from services.ytdlp_service import (
     sanitize_filename,
     SubtitleQuietLogger,
     build_ytdlp_runtime_opts,
+    is_instagram_url,
+    build_ytdlp_platform_opts,
+    probe_stream_duration,
+    normalize_media_title,
 )
 from app.config import settings
 
@@ -64,18 +68,15 @@ def ingest_video_and_metadata(
     os.makedirs(job_dir, exist_ok=True)
 
     base_opts: Dict[str, Any] = {
-        **build_ytdlp_runtime_opts(),
+        **build_ytdlp_platform_opts(canonical_url),
         "noplaylist": True,
         "quiet": True,
         "no_warnings": True,
         "socket_timeout": 20,
-        "getcomments": True,
-        "extractor_args": {"youtube": {"max_comments": ["250", "all", "100", "0"]}},
     }
-    if settings.YOUTUBE_PROXY:
-        base_opts["proxy"] = settings.YOUTUBE_PROXY
-    if settings.YOUTUBE_COOKIES_FILE:
-        base_opts["cookiefile"] = settings.YOUTUBE_COOKIES_FILE
+    if not is_instagram_url(canonical_url):
+        base_opts["getcomments"] = True
+        base_opts["extractor_args"] = {"youtube": {"max_comments": ["250", "all", "100", "0"]}}
 
     # 2. Extract Metadata First (Check duration cap before downloading)
     comments = []
@@ -87,13 +88,27 @@ def ingest_video_and_metadata(
                 return None, FriendlyError(
                     code="metadata-failed",
                     title="Metadata Fetch Failed",
-                    explanation="Unable to retrieve video information from YouTube.",
+                    explanation="Unable to retrieve video information from source.",
                     suggestedAction="Check if the video is private or region-restricted."
                 )
 
             duration = float(meta.get("duration") or 0)
             is_live = bool(meta.get("is_live") or meta.get("live_status") == "is_live")
             was_live = bool(meta.get("was_live") or meta.get("live_status") == "was_live")
+
+            if duration <= 0 and is_instagram_url(canonical_url) and not is_live:
+                formats = meta.get("formats") or []
+                probe_cand = next(
+                    (f for f in reversed(formats) if (f.get("url") or "").startswith(("http://", "https://"))),
+                    None,
+                )
+                if probe_cand:
+                    probed_dur = probe_stream_duration(
+                        probe_cand["url"],
+                        headers=probe_cand.get("http_headers") or meta.get("http_headers"),
+                    )
+                    if probed_dur > 0:
+                        duration = float(probed_dur)
 
             # Support active live streams and finished live stream VODs:
             if duration <= 0:
@@ -142,8 +157,8 @@ def ingest_video_and_metadata(
                 comments = list(raw_comments)
             else:
                 comments = []
-            title = sanitize_filename(meta.get("title") or "clipglass_source")
-            channel = meta.get("uploader") or meta.get("channel") or "YouTube Creator"
+            title = sanitize_filename(normalize_media_title(meta, canonical_url) or "clipglass_source")
+            channel = meta.get("uploader") or meta.get("channel") or ("Instagram Creator" if is_instagram_url(canonical_url) else "YouTube Creator")
     except Exception as e:
         return None, FriendlyError(
             code="inspect-error",
