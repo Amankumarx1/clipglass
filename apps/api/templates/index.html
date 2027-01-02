@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ClipGlass – Download in seconds</title>
+  <title>{{ seo.title if seo else "ClipGlass — Video Downloader, Audio Studio & Auto Clip" }}</title>
   <script>
     (function() {
       try {
@@ -38,11 +38,42 @@
       } catch (e) {}
     })();
   </script>
+  {% if seo %}
+  <meta name="description" content="{{ seo.description }}">
+  <meta name="keywords" content="{{ seo.keywords }}">
+  <meta name="robots" content="{{ seo.robots }}">
+  <meta name="author" content="ClipGlass">
+  <meta name="theme-color" content="#090a0f">
+  <link rel="canonical" href="{{ seo.canonical_url }}">
+  <meta property="og:type" content="{{ seo.og_type }}">
+  <meta property="og:site_name" content="{{ seo.site_name }}">
+  <meta property="og:title" content="{{ seo.title }}">
+  <meta property="og:description" content="{{ seo.description }}">
+  <meta property="og:url" content="{{ seo.canonical_url }}">
+  <meta property="og:image" content="{{ seo.og_image_url }}">
+  <meta property="og:image:width" content="{{ seo.og_image_width }}">
+  <meta property="og:image:height" content="{{ seo.og_image_height }}">
+  <meta property="og:image:alt" content="{{ seo.og_image_alt }}">
+  <meta property="og:locale" content="en_US">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ seo.title }}">
+  <meta name="twitter:description" content="{{ seo.description }}">
+  <meta name="twitter:image" content="{{ seo.og_image_url }}">
+  <meta name="twitter:image:alt" content="{{ seo.og_image_alt }}">
+  {% for schema_json in seo.json_ld_scripts %}
+  <script type="application/ld+json">{{ schema_json | safe }}</script>
+  {% endfor %}
+  {% else %}
   <meta name="keywords"
     content="paste a link. pick a quality. done. clipglass youtube downloader audio studio video trimmer">
   <meta name="description"
     content="Download videos up to 4K, trim without re-encoding, master audio and export vertical shorts. No install, no account.">
+  <meta name="theme-color" content="#090a0f">
+  {% endif %}
+  <link rel="icon" type="image/svg+xml" href="/static/img/icon.svg">
   <link rel="icon" type="image/png" href="/static/img/icon.png">
+  <link rel="apple-touch-icon" href="/static/img/icon.png">
+  <link rel="manifest" href="/static/site.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
@@ -1799,7 +1830,7 @@
             <p>Save videos from 360p up to 4K, or extract audio as MP3, FLAC or WAV.</p>
             <span class="l">Open Downloader →</span>
           </a>
-          <a class="cd rv3" data-tilt="9" href="/studio" style="--c:#f51f36;--rgb:245,31,54">
+          <a class="cd rv3" data-tilt="9" href="/audio-studio" style="--c:#f51f36;--rgb:245,31,54">
             <div class="ic"><svg viewBox="0 0 24 24">
                 <path d="M9 18V6l10-2v12" />
                 <circle cx="6" cy="18" r="3" />
@@ -1866,7 +1897,7 @@
               <li>True-peak safety limiting</li>
               <li>Nothing is uploaded</li>
             </ul>
-            <a class="btn" style="background:#ff5a1f;box-shadow:0 0 24px rgba(255,90,31,0.4)" href="/studio">Launch
+            <a class="btn" style="background:#ff5a1f;box-shadow:0 0 24px rgba(255,90,31,0.4)" href="/audio-studio">Launch
               Audio Studio</a>
           </div>
           <canvas id="eq" role="img" aria-label="Animated 3D equalizer"></canvas>
@@ -1908,7 +1939,7 @@
         <p class="wm" id="wm" aria-label="ClipGlass"><span aria-hidden="true">ClipGlass</span><span class="lit"
             aria-hidden="true">ClipGlass</span></p>
         <div class="fl">
-          <div class="links"><a href="/downloader">Downloader</a><a href="/studio">Studio</a><a
+          <div class="links"><a href="/downloader">Downloader</a><a href="/audio-studio">Studio</a><a
               href="/video-trimmer">Trimmer</a><a href="/auto-clip">Auto Clip</a><a href="/recent">Recent</a><a
               href="/jobs">Jobs</a><a href="/settings">Settings</a><a href="/how-it-works">How It Works</a><a
               href="/faq">FAQ</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a

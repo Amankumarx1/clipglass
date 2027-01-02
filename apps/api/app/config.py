@@ -37,6 +37,7 @@ if os.name == "nt":
 class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     PORT: int = 8000
+    PUBLIC_SITE_URL: str = ""
     ALLOWED_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
 
     MAX_DURATION_SECONDS: int = 10800  # 3 hours

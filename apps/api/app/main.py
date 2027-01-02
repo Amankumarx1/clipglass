@@ -5,10 +5,11 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.gzip import GZipMiddleware
-from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.config import settings
+from app.seo import build_page_seo, build_robots_txt, build_sitemap_xml
 
 if getattr(settings, "SENTRY_DSN", ""):
     try:
@@ -135,7 +136,10 @@ async def add_security_headers(request: Request, call_next):
 async def custom_http_exception_handler(request: Request, exc: StarletteHTTPException):
     if exc.status_code == 404 and "text/html" in request.headers.get("accept", ""):
         return web_pages.templates.TemplateResponse(
-            request=request, name="404.html", context={"active_page": "404"}, status_code=404
+            request=request,
+            name="404.html",
+            context={"active_page": "404", "seo": build_page_seo("404", request)},
+            status_code=404,
         )
     return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
 
@@ -151,19 +155,18 @@ app.include_router(clip.router)
 
 # Direct unversioned /api alias routes
 @app.get("/robots.txt", include_in_schema=False)
-async def robots_txt():
-    body = "\n".join([
-        "User-agent: *",
-        "Allow: /",
-        "Disallow: /api/",
-        "Disallow: /jobs/",
-        "Disallow: /health",
-        "Disallow: /healthz",
-        "Disallow: /metrics",
-        "",
-    ])
+async def robots_txt(request: Request):
     return PlainTextResponse(
-        body,
+        build_robots_txt(request),
+        headers={"Cache-Control": "public, max-age=86400, s-maxage=86400"},
+    )
+
+
+@app.get("/sitemap.xml", include_in_schema=False)
+async def sitemap_xml(request: Request):
+    return Response(
+        content=build_sitemap_xml(request),
+        media_type="application/xml; charset=utf-8",
         headers={"Cache-Control": "public, max-age=86400, s-maxage=86400"},
     )
 
