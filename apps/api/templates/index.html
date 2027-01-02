@@ -76,8 +76,6 @@
   <link rel="manifest" href="/static/site.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
-  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preload" as="style"
     href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,300;0,400;0,500;0,600;0,700;1,700&family=Space+Grotesk:wght@500;600;700;800&display=swap"
     onload="this.onload=null;this.rel='stylesheet'">
@@ -792,10 +790,33 @@
 
     /* Responsive adjustments — Tablet & Mobile use Top Hamburger Navbar (no bottom bar) */
     @media(max-width:1023px) {
+      /* Mobile-first instant paint: never block mobile visitors or Googlebot Smartphone behind a preloader or hidden hero */
+      #intro,
+      #skip,
+      .lbx,
+      #gl,
+      .cad-tools,
+      .kw {
+        display: none !important;
+      }
+
+      body:not(.ready) .trust-badge,
+      body:not(.ready) .hp-dots,
+      body:not(.ready) .after,
+      body:not(.ready) .mobile-topbar {
+        opacity: 1 !important;
+        visibility: visible !important;
+        pointer-events: auto !important;
+      }
+
       .stage {
         padding-left: 0;
-        padding-top: 64px;
-        padding-bottom: 24px;
+        padding-top: 72px;
+        padding-bottom: 48px;
+        min-height: 520px;
+        height: auto;
+        justify-content: center;
+        cursor: default;
       }
 
       .plate-right {
@@ -803,43 +824,47 @@
       }
 
       .hp-dots {
-        left: 50%;
-        bottom: 22vh
+        display: none
       }
 
       .copy {
-        left: 6vw;
-        right: 6vw;
-        top: 62%;
-        max-width: none
+        position: relative;
+        left: auto;
+        right: auto;
+        top: auto;
+        translate: none;
+        max-width: 560px;
+        width: 100%;
+        padding: 40px 24px 32px;
+        margin: 0 auto;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        opacity: 1 !important;
+        visibility: visible !important;
+        pointer-events: auto !important;
+        transition: none;
       }
 
-      .kw {
-        left: 6vw;
-        right: 6vw;
-        top: 62%;
-        max-width: none
+      .hero-carousel-ctrl {
+        justify-content: center;
+      }
+
+      .rv,
+      .rv3 {
+        opacity: 1 !important;
+        translate: none !important;
+        rotate: none !important;
+        transition: none !important;
       }
 
       .trust-badge {
-        bottom: 2.5vh;
-        right: 50%;
-        translate: 50% 0
-      }
-
-      .cad-tools {
-        top: 74px;
+        bottom: 14px;
         right: 50%;
         translate: 50% 0;
-        max-width: calc(100vw - 24px);
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 6px;
-      }
-
-      #skip {
-        top: 74px;
-        right: 4vw;
+        font-size: 12px;
+        white-space: nowrap;
       }
 
       .hint {
@@ -868,71 +893,45 @@
 
     @media(max-width:640px) {
       .stage {
-        min-height: 660px;
-        height: 100dvh;
-        padding-top: 66px;
-        padding-bottom: 18px;
+        min-height: 480px;
+        height: auto;
+        padding-top: 72px;
+        padding-bottom: 52px;
       }
 
-      .cad-tools {
-        top: 70px;
-      }
-
-      .cad-btn {
-        padding: 6px 11px;
-        font-size: 10px;
-        gap: 5px;
-      }
-
-      .hp-dots {
-        bottom: auto;
-        top: 44%;
-      }
-
-      .copy,
-      .kw {
-        left: 5vw;
-        right: 5vw;
-        top: 50%;
-        translate: 0 0;
-        text-align: center;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-      }
-
-      .kw-item {
-        align-items: center;
+      .copy {
+        padding: 32px 20px 24px;
       }
 
       .hero-title {
-        font-size: clamp(32px, 10vw, 46px);
+        font-size: clamp(34px, 10vw, 48px);
       }
 
       .hero-sub {
-        margin-top: 10px;
-        font-size: 13.5px;
+        margin-top: 12px;
+        font-size: 14.5px;
       }
 
       .hero-actions {
-        margin-top: 18px;
+        margin-top: 22px;
       }
 
       .btn-get-started {
-        padding: 12px 26px;
-        font-size: 12px;
+        padding: 13px 28px;
+        font-size: 13px;
       }
 
       .hero-carousel-ctrl {
-        margin-top: 18px;
+        margin-top: 20px;
         justify-content: center;
       }
 
       .trust-badge {
         bottom: 14px;
         padding: 7px 14px;
-        font-size: 11px;
-        gap: 10px;
+        font-size: 11.5px;
+        gap: 8px;
+        max-width: calc(100vw - 24px);
       }
 
       .sec {
@@ -1599,8 +1598,7 @@
       cursor: pointer;
     }
   </style>
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <noscript><style>#intro,#skip,.lbx,#gl{display:none!important}.copy,.mobile-topbar,.after,.rv,.rv3,.trust-badge{opacity:1!important;visibility:visible!important;pointer-events:auto!important;translate:none!important;rotate:none!important}</style></noscript>
 </head>
 
 <body>
@@ -1973,15 +1971,16 @@
     // Carousel Workspaces (5 Presets matching the 5 Dots)
     const SL = [
       { n: '01', cat: 'Downloader', l1: 'Download in', l2: 'seconds.', sub: 'Everything you need — faster, simpler, better.', href: '/downloader', yaw: -.42, hex: ['#ff5a1f', '#f51f36', '#ff8a3d'], acc: [0xff5a1f, 0xf51f36, 0xff8a3d] },
-      { n: '02', cat: 'Studio', l1: 'Master your', l2: 'sound.', sub: '79 studio effects, automatic mode and modular mastering rack.', href: '/studio', yaw: .6, hex: ['#19e3b1', '#8a5cff', '#ffd23f'], acc: [0x19e3b1, 0x8a5cff, 0xffd23f] },
+      { n: '02', cat: 'Studio', l1: 'Master your', l2: 'sound.', sub: '79 studio effects, automatic mode and modular mastering rack.', href: '/audio-studio', yaw: .6, hex: ['#19e3b1', '#8a5cff', '#ffd23f'], acc: [0x19e3b1, 0x8a5cff, 0xffd23f] },
       { n: '03', cat: 'Trimmer', l1: 'Cut with', l2: 'precision.', sub: 'Frame-accurate visual trimming with lossless stream copy.', href: '/video-trimmer', yaw: -.95, hex: ['#ffd23f', '#ff7355', '#19e3b1'], acc: [0xffd23f, 0xff7355, 0x19e3b1] },
       { n: '04', cat: 'Auto Clip', l1: 'Shorts, ready', l2: 'to post.', sub: 'Auto-detect highlights and export 9:16 clips with animated captions.', href: '/auto-clip', yaw: .9, hex: ['#ff8a1f', '#17c8ff', '#ff3bd4'], acc: [0xff8a1f, 0x17c8ff, 0xff3bd4] },
       { n: '05', cat: 'Queue', l1: 'Scale your', l2: 'workflow.', sub: 'Background job management with live progress and instant exports.', href: '/jobs', yaw: -.15, hex: ['#2165f7', '#ff5a1f', '#19e3b1'], acc: [0x2165f7, 0xff5a1f, 0x19e3b1] }
     ];
     const CG = window.CG = { ready: false, fail: false, started: false, skip: false };
     const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    const isMobileViewport = matchMedia('(max-width:1023px)').matches;
     let seen = false; try { seen = !!sessionStorage.getItem('cg_intro') } catch (e) { }
-    const quick = seen || still;
+    const quick = seen || still || isMobileViewport;
     let cur = 0, lock = false;
 
     // Opening preloader elements
@@ -2698,10 +2697,32 @@
       }
     }
     }
+    function loadDesktopThreeHero() {
+      if (isMobileViewport || still) {
+        CG.fail = true;
+        document.body.classList.add('ready');
+        return;
+      }
+      const loadScript = (src) => new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.async = true;
+        s.onload = resolve;
+        s.onerror = reject;
+        document.head.appendChild(s);
+      });
+      loadScript('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js')
+        .then(() => loadScript('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js').catch(() => {}))
+        .then(initThreeHero)
+        .catch(() => {
+          CG.fail = true;
+          document.body.classList.add('ready');
+        });
+    }
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', initThreeHero);
+      document.addEventListener('DOMContentLoaded', loadDesktopThreeHero);
     } else {
-      initThreeHero();
+      loadDesktopThreeHero();
     }
 
     // Animated 3D-Perspective Spectrum Equalizer Canvas (#eq)
@@ -2714,7 +2735,12 @@
       const heights = new Float32Array(bands);
       const peaks = new Float32Array(bands);
       let hoverBand = -1;
-      let visible = true;
+      let visible = false;
+      let eqRaf = 0;
+
+      function scheduleEq() {
+        if (!still && visible && !eqRaf) eqRaf = requestAnimationFrame(renderEq);
+      }
 
       function resizeEq() {
         const rect = canvas.getBoundingClientRect();
@@ -2736,11 +2762,15 @@
 
       if ('IntersectionObserver' in window) {
         new IntersectionObserver((entries) => {
-          visible = entries[0]?.isIntersecting ?? true;
+          visible = Boolean(entries[0]?.isIntersecting);
+          if (visible) scheduleEq();
         }, { threshold: 0.05 }).observe(canvas);
+      } else {
+        visible = true;
       }
 
       function renderEq(now) {
+        eqRaf = 0;
         if (visible || still) {
           resizeEq();
           const w = canvas.width, h = canvas.height;
@@ -2815,10 +2845,9 @@
             ctx.fillText(lbl, w * pos, h * 0.95);
           });
         }
-        if (!still) requestAnimationFrame(renderEq);
+        if (!still && visible) eqRaf = requestAnimationFrame(renderEq);
       }
-      if (still) renderEq(0);
-      else requestAnimationFrame(renderEq);
+      renderEq(0);
     })();
   </script>
   <!-- Persistent Session History Slide-out Drawer (Matching all other pages) -->

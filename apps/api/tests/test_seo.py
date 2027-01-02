@@ -98,3 +98,12 @@ def test_og_image_and_manifest_served():
     assert manifest.status_code == 200
     data = json.loads(manifest.text)
     assert data["short_name"] == "ClipGlass"
+
+
+def test_mobile_first_landing_does_not_block_paint():
+    html = client.get("/").text
+    assert "<noscript><style>#intro" in html
+    assert "isMobileViewport = matchMedia('(max-width:1023px)').matches" in html
+    assert '<script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js' not in html
+    assert "href: '/audio-studio'" in html
+    assert "href: '/studio'" not in html
