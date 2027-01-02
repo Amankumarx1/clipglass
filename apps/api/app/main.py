@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.gzip import GZipMiddleware
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.config import settings
@@ -30,13 +30,18 @@ STATIC_DIR = BASE_DIR / "static"
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     clean_stale_storage_on_startup()
-    sweeper_task = asyncio.create_task(run_cleanup_sweeper())
+    # On serverless/Vercel containers, avoid an infinite background wake-up loop when idle.
+    # Cleanup runs lazily on demand via sweep_expired_jobs() when requests handle jobs.
+    is_vercel = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"))
+    enable_bg_sweeper = os.environ.get("ENABLE_BACKGROUND_SWEEPER", "").strip().lower() in ("1", "true", "yes")
+    sweeper_task = asyncio.create_task(run_cleanup_sweeper()) if (not is_vercel or enable_bg_sweeper) else None
     yield
-    sweeper_task.cancel()
-    try:
-        await sweeper_task
-    except asyncio.CancelledError:
-        pass
+    if sweeper_task is not None:
+        sweeper_task.cancel()
+        try:
+            await sweeper_task
+        except asyncio.CancelledError:
+            pass
 
 app = FastAPI(
     title="ClipGlass",
@@ -145,6 +150,23 @@ app.include_router(explainer.router)
 app.include_router(clip.router)
 
 # Direct unversioned /api alias routes
+@app.get("/robots.txt", include_in_schema=False)
+async def robots_txt():
+    body = "\n".join([
+        "User-agent: *",
+        "Allow: /",
+        "Disallow: /api/",
+        "Disallow: /jobs/",
+        "Disallow: /health",
+        "Disallow: /healthz",
+        "Disallow: /metrics",
+        "",
+    ])
+    return PlainTextResponse(
+        body,
+        headers={"Cache-Control": "public, max-age=86400, s-maxage=86400"},
+    )
+
 @app.get("/favicon.ico", include_in_schema=False)
 async def favicon():
     return RedirectResponse(url="/static/img/icon.png", status_code=307)

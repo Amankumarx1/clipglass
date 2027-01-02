@@ -211,10 +211,12 @@
         container.appendChild(card);
       });
 
-      // Maintain polling if active jobs exist
+      // Poll only while active/queued jobs exist and the tab is visible (single non-stacking timer)
       if (data.counts.active > 0 || data.counts.queued > 0) {
         if (!pollInterval) {
-          pollInterval = setInterval(loadRealJobs, 1500);
+          pollInterval = setInterval(() => {
+            if (!document.hidden) loadRealJobs();
+          }, 3000);
         }
       } else {
         if (pollInterval) {
@@ -230,7 +232,12 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     loadRealJobs();
-    setInterval(loadRealJobs, 3000);
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && pollInterval) {
+      loadRealJobs();
+    }
   });
 </script>
 {% endblock %}

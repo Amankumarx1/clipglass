@@ -138,6 +138,8 @@ class JobManager:
                     self.active_jobs_per_ip[record.client_ip] = remaining
 
     def create_job(self, request: JobCreateRequest, client_ip: str) -> str:
+        from services.sweeper_service import sweep_expired_jobs
+        sweep_expired_jobs()
         job_id = uuid.uuid4().hex
         record = JobRecord(job_id, request, client_ip)
 
@@ -162,6 +164,8 @@ class JobManager:
         return job_id
 
     def get_job(self, job_id: str) -> Optional[JobRecord]:
+        from services.sweeper_service import sweep_expired_jobs
+        sweep_expired_jobs()
         return self.jobs.get(job_id)
 
     def cancel_job(self, job_id: str) -> bool:

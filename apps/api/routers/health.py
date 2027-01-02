@@ -10,6 +10,7 @@ from services.clip_queue_service import clip_job_manager
 router = APIRouter(tags=["Health"])
 
 START_TIME = time.time()
+_HEALTH_META_CACHE: dict[str, object] = {}
 
 
 def _dir_size_bytes(path: str) -> int:
@@ -32,15 +33,18 @@ def _dir_size_bytes(path: str) -> int:
 @router.get("/health")
 @router.get("/api/health")
 async def health_check():
-    import yt_dlp
-    ffmpeg_path = shutil.which("ffmpeg")
+    if "ytdlpVersion" not in _HEALTH_META_CACHE:
+        import yt_dlp
+        _HEALTH_META_CACHE["ytdlpVersion"] = yt_dlp.version.__version__
+    if "ffmpegAvailable" not in _HEALTH_META_CACHE:
+        _HEALTH_META_CACHE["ffmpegAvailable"] = shutil.which("ffmpeg") is not None
     active_jobs = sum(1 for j in job_manager.jobs.values() if j.state in ("queued", "downloading", "merging", "converting"))
-    
+
     return {
         "status": "healthy",
         "uptimeSeconds": int(time.time() - START_TIME),
-        "ytdlpVersion": yt_dlp.version.__version__,
-        "ffmpegAvailable": ffmpeg_path is not None,
+        "ytdlpVersion": _HEALTH_META_CACHE["ytdlpVersion"],
+        "ffmpegAvailable": _HEALTH_META_CACHE["ffmpegAvailable"],
         "activeJobs": active_jobs,
         "totalStoredJobs": len(job_manager.jobs)
     }

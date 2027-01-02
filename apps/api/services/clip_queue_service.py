@@ -100,6 +100,8 @@ class ClipJobManager:
         source_video: Optional[str] = None,
         source_title: Optional[str] = None
     ) -> str:
+        from services.sweeper_service import sweep_expired_jobs
+        sweep_expired_jobs()
         job_id = uuid.uuid4().hex
         record = ClipJobRecord(job_id, request, client_ip)
         if source_video:
@@ -132,6 +134,8 @@ class ClipJobManager:
         return job_id
 
     def get_job(self, job_id: str) -> Optional[ClipJobRecord]:
+        from services.sweeper_service import sweep_expired_jobs
+        sweep_expired_jobs()
         return self.jobs.get(job_id)
 
     def cancel_job(self, job_id: str) -> bool:

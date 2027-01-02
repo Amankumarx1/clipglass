@@ -38,6 +38,8 @@ def validate_job_id(job_id: str) -> str:
 @router.get("")
 async def list_jobs():
     """List all real-time and completed jobs managed by ClipGlass."""
+    from services.sweeper_service import sweep_expired_jobs
+    sweep_expired_jobs()
     all_jobs = []
     active = 0
     queued = 0
@@ -372,7 +374,7 @@ async def create_job(request: Request, body: JobCreateRequest):
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to enqueue download job.")
 
 @router.get("/{job_id}/events")
-async def job_events(job_id: str):
+async def job_events(job_id: str, request: Request):
     valid_id = validate_job_id(job_id)
     record = job_manager.get_job(valid_id)
     if not record:
@@ -394,6 +396,8 @@ async def job_events(job_id: str):
 
         try:
             while True:
+                if await request.is_disconnected():
+                    break
                 try:
                     event: JobEventData = await asyncio.wait_for(q.get(), timeout=15.0)
                     yield {
@@ -403,6 +407,8 @@ async def job_events(job_id: str):
                     if event.state in ("ready", "failed", "cancelled"):
                         break
                 except asyncio.TimeoutError:
+                    if await request.is_disconnected():
+                        break
                     yield {
                         "event": "ping",
                         "data": "{}"

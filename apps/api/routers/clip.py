@@ -272,7 +272,7 @@ async def cancel_clip_job(job_id: str):
     return {"message": "Clip job cancelled.", "jobId": valid_id}
 
 @router.get("/jobs/{job_id}/events")
-async def clip_job_events(job_id: str):
+async def clip_job_events(job_id: str, request: Request):
     valid_id = validate_job_id(job_id)
     record = _get_active_clip_record(valid_id)
 
@@ -288,12 +288,16 @@ async def clip_job_events(job_id: str):
         record.listeners.append(listener)
         try:
             while True:
+                if await request.is_disconnected():
+                    break
                 try:
                     event = await asyncio.wait_for(q.get(), timeout=15.0)
                     yield {"event": "update", "data": event.model_dump_json()}
                     if event.stage in ("ready", "failed", "cancelled"):
                         break
                 except asyncio.TimeoutError:
+                    if await request.is_disconnected():
+                        break
                     yield {"event": "ping", "data": "keep-alive"}
                     if record.stage in ("ready", "failed", "cancelled"):
                         break
